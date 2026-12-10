@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <title>Chess Rooms</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Chess Rooms, inicio"><span class="brand-mark">♞</span><span>Chess Rooms</span></a>
+    <div id="account-bar" class="account-bar" hidden><span id="account-name"></span><button id="logout" class="button button-quiet">Cerrar sesión</button></div>
+  </header>
+
+  <main>
+    <section id="auth-screen" class="auth-layout">
+      <div class="welcome-panel">
+        <div class="eyebrow">AJEDREZ ENTRE AMIGOS</div>
+        <h1>Tu próxima partida<br><em>empieza aquí.</em></h1>
+        <p>Crea una sala, invita a alguien con un código o practica contra el bot. Tus partidas se guardan automáticamente.</p>
+        <div class="feature-list"><span><b>♟</b> Partidas con reloj</span><span><b>⌁</b> Salas compartidas</span><span><b>♞</b> Bot para practicar</span></div>
+        <div class="welcome-footer">CHESS ROOMS <span>·</span> PROYECTO DE AJEDREZ</div>
+      </div>
+
+      <div class="auth-side">
+        <div class="auth-card">
+          <div class="auth-tabs" role="tablist" aria-label="Acceso">
+            <button id="login-tab" class="auth-tab selected" type="button">Iniciar sesión</button>
+            <button id="register-tab" class="auth-tab" type="button">Crear cuenta</button>
+          </div>
+          <div class="auth-copy"><h2 id="auth-title">Qué bueno verte</h2><p id="auth-subtitle">Entra con tu cuenta para continuar.</p></div>
+          <form id="auth-form">
+            <label for="username">Nombre de usuario</label>
+            <input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" placeholder="Por ejemplo, julian" required>
+            <label for="password">Contraseña</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="Al menos 8 caracteres">
+            <button id="auth-submit" class="button button-primary button-wide" type="submit">Entrar en mi cuenta <span>→</span></button>
+          </form>
+          <p id="auth-message" class="message" role="status"></p>
+          <p class="privacy-note">Tu contraseña se guarda protegida y nunca se muestra en el tablero.</p>
+        </div>
+        <div class="auth-footnote">¿Primera vez? Elige <strong>Crear cuenta</strong> para registrarte.</div>
+      </div>
+    </section>
+
+    <section id="lobby-screen" class="page-shell" hidden>
+      <div class="page-heading"><div><div class="eyebrow">SALA DE JUEGO</div><h1>Hola, <span id="welcome-name"></span></h1><p>Elige cómo quieres jugar hoy.</p></div></div>
+      <div class="lobby-grid">
+        <article class="panel create-panel"><div class="panel-icon">♟</div><h2>Jugar una partida</h2><p>Elige el tiempo y empieza una sala nueva.</p>
+          <label for="time-control">Tiempo por jugador</label><select id="time-control"><option value="3">3 minutos · Blitz</option><option value="5" selected>5 minutos · Blitz</option><option value="10">10 minutos · Rápida</option><option value="30">30 minutos · Clásica</option></select>
+          <button id="create-room" class="button button-primary button-wide">Crear sala para dos <span>→</span></button>
+          <div class="separator"><span>o juega sin esperar rival</span></div>
+          <button id="create-bot" class="button button-secondary button-wide">Jugar contra el bot <span>♞</span></button>
+        </article>
+        <article class="panel join-panel"><div class="panel-icon muted-icon">⌁</div><h2>Unirse a una sala</h2><p>Escribe el código que te ha compartido tu rival.</p>
+          <label for="room-code">Código de sala</label><div class="join-row"><input id="room-code" maxlength="6" placeholder="ABC123" autocomplete="off"><button id="join-room" class="button button-secondary">Unirme</button></div>
+          <div id="lobby-message" class="message" role="status"></div>
+          <div class="rooms-heading"><h3>Salas disponibles</h3><button id="refresh-rooms" class="text-button">Actualizar</button></div>
+          <div id="rooms-list" class="rooms-list"><div class="empty-state">Cargando salas…</div></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="game-screen" class="game-shell" hidden>
+      <div class="game-toolbar"><button id="back-to-lobby" class="button button-quiet">← Volver a salas</button><div class="room-code-display">SALA <strong id="game-code"></strong><button id="copy-code" class="text-button">Copiar código</button></div><div id="game-status" class="status-pill">Esperando</div></div>
+      <div class="game-layout">
+        <section class="board-column">
+          <div class="player-strip"><div class="player-avatar black-avatar">♟</div><div class="player-info"><strong id="black-name">Negras</strong><span>PIEZAS NEGRAS</span></div><div id="black-clock" class="clock">05:00</div></div>
+          <div id="board" class="board" aria-label="Tablero de ajedrez"></div>
+          <div class="player-strip"><div class="player-avatar white-avatar">♙</div><div class="player-info"><strong id="white-name">Blancas</strong><span>PIEZAS BLANCAS</span></div><div id="white-clock" class="clock">05:00</div></div>
+          <p id="turn-message" class="turn-message">Selecciona una pieza para ver sus movimientos.</p>
+        </section>
+        <aside class="game-aside"><div class="aside-heading"><div><div class="eyebrow">PARTIDA EN CURSO</div><h2>Movimientos</h2></div><span id="move-count" class="move-count">0</span></div><ol id="move-list" class="move-list"><li class="empty-state">Aún no hay movimientos.</li></ol><div class="game-note">Las casillas marcadas muestran los destinos disponibles.</div></aside>
+      </div>
+    </section>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+  - name: chess-api
+    url: http://nginx:80
+    routes:
+      - name: chess-api-v1
+        paths:
+          - /api
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 120
+              policy: local
+      - name: chess-web
+        paths:
+          - /
+        strip_path: false
