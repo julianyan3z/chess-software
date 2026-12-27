@@ -151,15 +151,11 @@ public final class SqliteRoomRepository implements RoomRepository {
                     resultSet.getString("game_id"),
                     resultSet.getString("room_code"),
                     resultSet.getString("white_player"),
-                    null,
+                    blackPlayer,
                     Instant.parse(resultSet.getString("created_at")),
                     resultSet.getInt("time_control_minutes"),resultSet.getInt("bot_game")!=0,
                     resultSet.getLong("white_millis"),resultSet.getLong("black_millis"),
                     resultSet.getString("clock_started_at")==null?null:Instant.parse(resultSet.getString("clock_started_at")));
-
-            if (blackPlayer != null) {
-                game.join(blackPlayer);
-            }
             replaySavedMoves(game, resultSet.getString("moves"));
             return new StoredRoom(game, resultSet.getInt("revision"));
         } catch (RuntimeException exception) {
