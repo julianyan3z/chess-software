@@ -217,7 +217,18 @@ function setBusy(value){state.busy=value;for(const id of ['create-room','create-
 setInterval(()=>{if(!$('lobby-screen').hidden)refreshRooms();},7000);
 setInterval(async()=>{
   if(!state.room||$('game-screen').hidden||state.busy)return;
-  try{const room=await request(`/rooms/${encodeURIComponent(state.room.code)}`);showRoom(room);}
+  try{
+    const room=await request(`/rooms/${encodeURIComponent(state.room.code)}`);
+    const previous=state.room;
+    const positionChanged=room.moves.length!==previous.moves.length
+      ||room.status!==previous.status
+      ||room.turn!==previous.turn;
+    if(positionChanged){showRoom(room);return;}
+    state.whiteMs=room.whiteTimeMillis;
+    state.blackMs=room.blackTimeMillis;
+    state.lastClock=Date.now();
+    updateClockLabels();
+  }
   catch(error){$('turn-message').textContent=error.message;}
 },2500);
 
