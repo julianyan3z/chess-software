@@ -86,7 +86,14 @@ async function refreshRooms(){
 $('refresh-rooms').addEventListener('click',refreshRooms);
 
 function showRoom(room){
-  state.room=room;state.selected=null;state.targets.clear();
+  const previousSelection=state.selected;
+  state.room=room;
+  const selectedIndex=previousSelection?squareIndex(previousSelection):-1;
+  const selectedPiece=selectedIndex>=0?room.board[selectedIndex]:'';
+  const selectedPieceIsMine=selectedPiece&&(room.turn==='WHITE'?selectedPiece[0]==='w':selectedPiece[0]==='b');
+  const selectionIsStillValid=previousSelection&&room.status==='ACTIVE'&&room.currentPlayer&&room.currentPlayer.toLowerCase()===state.player.nickname.toLowerCase()&&selectedPieceIsMine;
+  state.selected=selectionIsStillValid?previousSelection:null;
+  state.targets=selectionIsStillValid?legalTargets(selectedIndex):new Set();
   $('game-code').textContent=room.code;$('white-name').textContent=room.white;$('black-name').textContent=room.black||'Esperando rival';
   $('game-status').textContent=room.status==='WAITING'?'Esperando rival':room.finishReason==='CHECKMATE'?'Jaque mate':room.finishReason==='STALEMATE'?'Tablas':room.status==='FINISHED'?'Partida terminada':room.check?'Jaque':'En curso';
   state.whiteMs=room.whiteTimeMillis;state.blackMs=room.blackTimeMillis;state.lastClock=Date.now();
@@ -175,6 +182,7 @@ function attacksSquare(board,from,to,piece){
   while(x!==to%8||y!==Math.floor(to/8)){if(board[y*8+x])return false;x+=sx;y+=sy;}return true;
 }
 function squareName(index){return String.fromCharCode(97+index%8)+(8-Math.floor(index/8));}
+function squareIndex(name){return (8-Number(name[1]))*8+name.charCodeAt(0)-97;}
 
 function renderMoves(){
   const list=$('move-list');list.replaceChildren();const moves=state.room.moves;
