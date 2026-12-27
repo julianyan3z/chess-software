@@ -1,60 +1,63 @@
 # Chess Rooms
 
-Proyecto de ajedrez en Java 17 con web servida desde Javalin, API HTTP, cuentas, salas, reloj y un bot sencillo. El módulo de dominio y las reglas actuales se mantienen; la interfaz se abre en el navegador.
+Aplicación de ajedrez en Java 17. El servidor usa Javalin, sirve la interfaz web y expone la API. Docker Compose ejecuta Kong como API Gateway, NGINX como balanceador y varias instancias del servidor.
 
-## Arranque
+## Ejecutar
 
-Necesitas Docker Desktop con Compose. Desde la raíz del proyecto ejecuta:
+Requisitos: Docker Desktop con Docker Compose.
+
+Desde la raíz del proyecto:
 
 ```powershell
-docker compose up --build --scale chess-backend=2 -d
+docker compose -f backend/load-balancer/docker-compose.yml up --build --scale chess-backend=2 -d
 ```
 
-Después abre `http://localhost:8080` o ejecuta `.un-frontend.ps1`, que abre esa dirección en el navegador predeterminado. Regístrate y crea una sala; para probar dos jugadores, abre otra ventana privada del navegador y usa otra cuenta. También puedes jugar contra el bot. Hay controles de 3, 5, 10 y 30 minutos.
+Abre <http://localhost:8080> o ejecuta `.\scripts\open-web.ps1` en Windows. Para detenerlo:
 
-La web, API Gateway, NGINX y los dos backends corren en Docker. Las tres bases SQLite están en el volumen `chess-sqlite`: `auth.db` guarda credenciales protegidas y sesiones, `player.db` guarda perfiles y `match.db` guarda partidas, movimientos y relojes. `docker compose down` detiene los servicios sin borrar la base de datos. No uses `docker compose down -v` salvo que quieras eliminarla.
+```powershell
+docker compose -f backend/load-balancer/docker-compose.yml down
+```
 
-Para levantar una sola instancia local sin el gateway, ejecuta `.un-backend.ps1`; luego abre `http://localhost:8080`. No se puede iniciar esa opción local mientras Docker tenga ocupado el puerto 8080.
+La base de datos se guarda en el volumen Docker `chess-core2_chess-sqlite`. `down` conserva los datos; `down -v` los borra.
 
-## Qué hace Kong y por qué está `kong/kong.yml`
-
-Kong es el API Gateway. El archivo YAML es su configuración declarativa: Compose lo monta dentro del contenedor para que Kong sepa a dónde enviar cada petición. La ruta `/api` pasa por el límite de 120 solicitudes por minuto; la ruta `/` deja pasar la web y sus recursos estáticos. Kong reenvía ambas a NGINX. NGINX reparte las peticiones del API entre las réplicas Java.
+## Estructura
 
 ```text
-Navegador → Kong (puerto 8080) → NGINX → backend Java x 2 → SQLite
+backend/
+  game/                         reglas y estado de ajedrez
+  match-service/                servidor Javalin, casos de uso y SQLite
+  load-balancer/
+    docker-compose.yml          servicios y volumen persistente
+    Dockerfile                  imagen del servidor Java
+    nginx/default.conf          reparto de peticiones entre réplicas
+    kong/kong.yml                rutas y límite de solicitudes del API Gateway
+frontend/                       interfaz web servida por Javalin
+docs/architecture.md            esquema de componentes
+scripts/open-web.ps1            abre la aplicación en el navegador
 ```
 
-Puedes ver el reparto en la cabecera `X-Backend-Instance` de las respuestas de la API. NGINX usa round-robin. Las réplicas comparten el volumen SQLite en un solo equipo, lo que vale para esta demostración académica; SQLite no está pensado para compartir así en varios servidores.
+`SqliteDialect` centraliza las sentencias y la creación de tablas específicas de SQLite. Los repositorios JDBC las ejecutan; los casos de uso dependen de puertos y no contienen SQL.
 
-## Estructura principal
+## Arquitectura Docker
 
 ```text
-backend/game/                                  reglas y estado de ajedrez
-backend/match-service/                         API Javalin, casos de uso y persistencia
-  src/main/java/.../infrastructure/dialect/    consultas y tablas de SQLite
-    SqliteDialect.java
-  src/main/java/.../infrastructure/adapters/  adaptadores HTTP y SQLite
-  src/main/resources/public/                   web servida por Javalin
-    index.html, style.css, app.js
-frontend/desktop-client/                       módulo Swing anterior, ya no se usa
-nginx/default.conf                             balanceador de backends
-kong/kong.yml                                  rutas del API Gateway
-compose.yaml                                   servicios y volumen Docker
+Navegador → Kong (:8080) → NGINX → instancias Javalin → volumen SQLite
 ```
 
-`SqliteDialect` concentra las sentencias y definiciones de tablas específicas de SQLite; `SqliteRoomRepository` y `SqliteIdentityRepository` las ejecutan a través de JDBC. Las capas de casos de uso dependen de puertos y no conocen las consultas SQL.
+Kong enruta `/api` y la web; limita el API a 120 solicitudes por minuto. NGINX distribuye peticiones entre las instancias disponibles. Todas usan tres bases SQLite en el volumen compartido: `auth.db`, `player.db` y `match.db`.
 
-## Cuentas, partidas y límites
+## Funcionalidad y límites
 
-- El registro e inicio de sesión usa una página web con pestañas y formularios claros. Las contraseñas se guardan derivadas con PBKDF2 y las sesiones se almacenan como hashes.
-- Las salas admiten dos cuentas y guardan sus movimientos en SQLite compartido.
-- Cada reloj tiene 3, 5, 10 o 30 minutos y se conserva al reiniciar el backend.
-- El bot responde con una jugada aleatoria permitida por las reglas implementadas.
-- Se detecta el jaque, pero todavía no se implementan todas las reglas oficiales: no se evita dejar el propio rey en jaque, ni se resuelven jaque mate, enroque, promoción o en passant. El bot tampoco tiene niveles de dificultad.
+- Registro e inicio de sesión; las contraseñas se derivan con PBKDF2 y las sesiones se guardan como hashes.
+- Salas para dos cuentas, historial de movimientos y relojes de 3, 5, 10 o 30 minutos.
+- Modo contra un bot que escoge una jugada legal aleatoria.
+- Detección de jaque, jaque mate y tablas por ahogado. Se impiden las jugadas que dejan al propio rey en jaque.
+
+Las reglas todavía no cubren todas las situaciones oficiales: faltan enroque, promoción de peones y captura al paso. El bot no tiene niveles de dificultad.
 
 ## API
 
-La web y el backend usan el mismo origen `http://localhost:8080`. Salvo `GET /api/health`, `POST /api/register` y `POST /api/login`, las rutas requieren `Authorization: Bearer <token>`.
+La web y el backend usan el origen `http://localhost:8080`. Excepto `GET /api/health`, `POST /api/register` y `POST /api/login`, las rutas requieren `Authorization: Bearer <token>`.
 
 | Ruta | Uso |
 | --- | --- |
@@ -62,7 +65,7 @@ La web y el backend usan el mismo origen `http://localhost:8080`. Salvo `GET /ap
 | `POST /api/register` / `POST /api/login` | Crear cuenta o iniciar sesión. |
 | `GET /api/me` | Consultar la sesión actual. |
 | `GET /api/rooms` | Listar salas. |
-| `POST /api/rooms` | Crear sala; cuerpo con `timeControl` y `bot`. |
+| `POST /api/rooms` | Crear sala con control de tiempo y opción de bot. |
 | `GET /api/rooms/{code}` | Consultar tablero, reloj e historial. |
 | `POST /api/rooms/{code}/join` | Unirse a una sala. |
-| `POST /api/rooms/{code}/moves` | Enviar origen y destino, por ejemplo `e2` y `e4`. |
+| `POST /api/rooms/{code}/moves` | Enviar una jugada. |

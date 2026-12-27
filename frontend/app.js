@@ -88,11 +88,11 @@ $('refresh-rooms').addEventListener('click',refreshRooms);
 function showRoom(room){
   state.room=room;state.selected=null;state.targets.clear();
   $('game-code').textContent=room.code;$('white-name').textContent=room.white;$('black-name').textContent=room.black||'Esperando rival';
-  $('game-status').textContent=room.status==='WAITING'?'Esperando rival':room.status==='FINISHED'?'Partida terminada':room.check?'Jaque':'En curso';
+  $('game-status').textContent=room.status==='WAITING'?'Esperando rival':room.finishReason==='CHECKMATE'?'Jaque mate':room.finishReason==='STALEMATE'?'Tablas':room.status==='FINISHED'?'Partida terminada':room.check?'Jaque':'En curso';
   state.whiteMs=room.whiteTimeMillis;state.blackMs=room.blackTimeMillis;state.lastClock=Date.now();
   updateClockLabels();renderBoard();renderMoves();
   const isMyTurn=room.currentPlayer&&room.currentPlayer.toLowerCase()===state.player.nickname.toLowerCase();
-  $('turn-message').textContent=room.status==='WAITING'?'Comparte el código para que se una tu rival.':room.check?`¡Jaque al rey de ${room.checkedPlayer}!`:isMyTurn?'Te toca mover. Selecciona una pieza.':`Juega ${room.currentPlayer||'tu rival'} (${room.turn==='WHITE'?'blancas':'negras'}).`;
+  $('turn-message').textContent=room.status==='WAITING'?'Comparte el código para que se una tu rival.':room.finishMessage|| (room.check?`¡Jaque al rey de ${room.checkedPlayer}!`:isMyTurn?'Te toca mover. Selecciona una pieza.':`Juega ${room.currentPlayer||'tu rival'} (${room.turn==='WHITE'?'blancas':'negras'}).`);
   $('turn-message').classList.toggle('error',room.check);
   showScreen('game');
 }
@@ -126,11 +126,12 @@ async function submitMove(from,to){
 
 function legalTargets(from){
   const board=state.room.board,valid=new Set(),piece=board[from];
-  for(let to=0;to<64;to++)if(isLegal(board,from,to,piece))valid.add(squareName(to));
+  for(let to=0;to<64;to++)if(isLegal(board,from,to,piece)&&keepsKingSafe(board,from,to,piece))valid.add(squareName(to));
   return valid;
 }
 function isLegal(board,from,to,piece){
   if(from===to||!piece)return false;const target=board[to];
+  if(target==='wK'||target==='bK')return false;
   if(target&&target[0]===piece[0])return false;
   const fx=from%8,fy=Math.floor(from/8),tx=to%8,ty=Math.floor(to/8),dx=tx-fx,dy=ty-fy,occupied=!!target;
   switch(piece[1]){
@@ -147,6 +148,31 @@ function isLegal(board,from,to,piece){
   }
   const sx=Math.sign(dx),sy=Math.sign(dy);let x=fx+sx,y=fy+sy;
   while(x!==tx||y!==ty){if(board[y*8+x])return false;x+=sx;y+=sy;}return true;
+}
+function keepsKingSafe(board,from,to,piece){
+  const next=board.slice();next[to]=piece;next[from]='';
+  const king=piece[0]==='w'?'wK':'bK',kingSquare=next.indexOf(king);
+  if(kingSquare<0)return false;
+  for(let fromIndex=0;fromIndex<64;fromIndex++){
+    const attacker=next[fromIndex];
+    if(!attacker||attacker[0]===piece[0])continue;
+    if(attacksSquare(next,fromIndex,kingSquare,attacker))return false;
+  }
+  return true;
+}
+function attacksSquare(board,from,to,piece){
+  const dx=to%8-from%8,dy=Math.floor(to/8)-Math.floor(from/8);
+  switch(piece[1]){
+    case'P':return Math.abs(dx)===1&&dy===(piece[0]==='w'?-1:1);
+    case'N':return Math.abs(dx)*Math.abs(dy)===2;
+    case'K':return Math.max(Math.abs(dx),Math.abs(dy))===1;
+    case'R':if(dx!==0&&dy!==0)return false;break;
+    case'B':if(Math.abs(dx)!==Math.abs(dy))return false;break;
+    case'Q':if(dx!==0&&dy!==0&&Math.abs(dx)!==Math.abs(dy))return false;break;
+    default:return false;
+  }
+  const sx=Math.sign(dx),sy=Math.sign(dy);let x=from%8+sx,y=Math.floor(from/8)+sy;
+  while(x!==to%8||y!==Math.floor(to/8)){if(board[y*8+x])return false;x+=sx;y+=sy;}return true;
 }
 function squareName(index){return String.fromCharCode(97+index%8)+(8-Math.floor(index/8));}
 

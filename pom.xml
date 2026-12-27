@@ -10,7 +10,6 @@
     <modules>
         <module>backend/game</module>
         <module>backend/match-service</module>
-        <module>frontend/desktop-client</module>
     </modules>
     <properties>
         <maven.compiler.release>17</maven.compiler.release>

@@ -1,6 +1,6 @@
 .git
 .idea
 .mvn
+.build-check
 **/target
 data
-docs/capturas

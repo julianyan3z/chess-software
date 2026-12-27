@@ -20,6 +20,7 @@ public final class ChessGame {
     private final char[] board = new char[64];
     private final List<String> moves = new ArrayList<>();
     private boolean finished;
+    private String finishReason;
     private boolean replaying;
 
     public ChessGame(String id, String code, String whitePlayer, String blackPlayer, Instant createdAt) {
@@ -72,9 +73,13 @@ public final class ChessGame {
         for(int from=0;from<64;from++) for(int to=0;to<64;to++) {
             char piece=board[from], target=board[to];
             if(piece!='\0' && Character.isLowerCase(piece) && (target=='\0' || Character.isUpperCase(target))
-                    && isLegalMove(piece,from,to,target)) choices.add(squareName(from)+squareName(to));
+                    && Character.toUpperCase(target)!='K' && isMoveAllowed(piece,from,to,target,false))
+                choices.add(squareName(from)+squareName(to));
         }
-        if(!choices.isEmpty()) { String move=choices.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(choices.size())); move("Chess Bot",move.substring(0,2),move.substring(2)); }
+        if(!choices.isEmpty()) {
+            String move=choices.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(choices.size()));
+            move("Chess Bot",move.substring(0,2),move.substring(2));
+        }
     }
 
     public void move(String playerName, String from, String to) {
@@ -94,7 +99,10 @@ public final class ChessGame {
         checkPlayerTurn(playerName, whiteTurn);
         checkPieceOwnership(movingPiece, whiteTurn);
         checkTargetOwnership(capturedPiece, whiteTurn);
-        checkMoveIsLegal(movingPiece, sourceIndex, targetIndex, capturedPiece);
+        if (Character.toUpperCase(capturedPiece) == 'K') {
+            throw new IllegalArgumentException("El rey no se captura; la partida termina con jaque mate.");
+        }
+        checkMoveIsLegal(movingPiece, sourceIndex, targetIndex, capturedPiece, whiteTurn);
 
         if(!replaying) {
             updateClock(Instant.now());
@@ -104,10 +112,7 @@ public final class ChessGame {
         board[targetIndex] = movingPiece;
         board[sourceIndex] = 0;
         moves.add(from.toLowerCase() + to.toLowerCase());
-
-        if (Character.toUpperCase(capturedPiece) == 'K') {
-            finished = true;
-        }
+        updateGameResult();
     }
 
     private void checkPlayerTurn(String playerName, boolean whiteTurn) {
@@ -129,10 +134,52 @@ public final class ChessGame {
         }
     }
 
-    private void checkMoveIsLegal(char piece, int from, int to, char capturedPiece) {
-        if (!isLegalMove(piece, from, to, capturedPiece)) {
-            throw new IllegalArgumentException("Movimiento inválido según el subconjunto de reglas implementado.");
+    private void checkMoveIsLegal(char piece, int from, int to, char capturedPiece, boolean whiteTurn) {
+        if (!isMoveAllowed(piece, from, to, capturedPiece, whiteTurn)) {
+            throw new IllegalArgumentException("Ese movimiento es ilegal o deja a tu rey en jaque.");
         }
+    }
+
+    private boolean isMoveAllowed(char piece, int from, int to, char capturedPiece, boolean whiteSide) {
+        if (!isLegalMove(piece, from, to, capturedPiece) || Character.toUpperCase(capturedPiece) == 'K') {
+            return false;
+        }
+        char originalTarget = board[to];
+        board[to] = piece;
+        board[from] = 0;
+        boolean kingIsSafe = !isKingInCheck(whiteSide);
+        board[from] = piece;
+        board[to] = originalTarget;
+        return kingIsSafe;
+    }
+
+    private void updateGameResult() {
+        boolean sideToMoveIsWhite = isWhiteTurn();
+        if (hasLegalMove(sideToMoveIsWhite)) {
+            return;
+        }
+        finished = true;
+        finishReason = isKingInCheck(sideToMoveIsWhite) ? "CHECKMATE" : "STALEMATE";
+    }
+
+    private boolean hasLegalMove(boolean whiteSide) {
+        for (int from = 0; from < board.length; from++) {
+            char piece = board[from];
+            if (piece == 0 || Character.isUpperCase(piece) != whiteSide) {
+                continue;
+            }
+            for (int to = 0; to < board.length; to++) {
+                char target = board[to];
+                if (target != 0 && (Character.isUpperCase(target) == whiteSide
+                        || Character.toUpperCase(target) == 'K')) {
+                    continue;
+                }
+                if (isMoveAllowed(piece, from, to, target, whiteSide)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean isLegalMove(char piece, int from, int to, char capturedPiece) {
@@ -321,6 +368,35 @@ public final class ChessGame {
         }
         if(!isWaiting() && (whiteTimeLeftMillis()<=0 || blackTimeLeftMillis()<=0)) return "FINISHED";
         return isWaiting() ? "WAITING" : "ACTIVE";
+    }
+
+    public String finishReason() {
+        if (finishReason != null) {
+            return finishReason;
+        }
+        if (!isWaiting() && (whiteTimeLeftMillis() <= 0 || blackTimeLeftMillis() <= 0)) {
+            return "TIMEOUT";
+        }
+        return null;
+    }
+
+    public String winner() {
+        if ("CHECKMATE".equals(finishReason)) {
+            return isWhiteTurn() ? blackPlayer : whitePlayer;
+        }
+        if ("TIMEOUT".equals(finishReason)) {
+            return isWhiteTurn() ? blackPlayer : whitePlayer;
+        }
+        return null;
+    }
+
+    public String finishMessage() {
+        return switch (finishReason() == null ? "" : finishReason()) {
+            case "CHECKMATE" -> "Jaque mate: gana " + winner() + ".";
+            case "STALEMATE" -> "Tablas por ahogado.";
+            case "TIMEOUT" -> "Se agotó el tiempo: gana " + winner() + ".";
+            default -> null;
+        };
     }
 
     private void updateClock(Instant now) {
