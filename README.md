@@ -2,7 +2,15 @@
 
 Aplicación de ajedrez en Java 17. El servidor usa Javalin, sirve la interfaz web y expone la API. Docker Compose ejecuta Kong como API Gateway, NGINX como balanceador y varias instancias del servidor.
 
-## Ejecutar
+## Requisitos
+
+- Java 17 para ejecutar el backend fuera de Docker.
+- Maven 3.9 o Docker Desktop con Docker Compose para compilar y levantar el sistema.
+- Node.js para ejecutar las comprobaciones del frontend (`npm test`). El frontend no instala paquetes externos.
+
+Dependencias principales del backend: Javalin 6.1.3, SQLite JDBC 3.49.1.0 y SLF4J 2.0.12. Las versiones exactas están declaradas en los POM de los módulos.
+
+## Ejecutar con Docker
 
 Requisitos: Docker Desktop con Docker Compose.
 
@@ -19,6 +27,26 @@ docker compose -f backend/load-balancer/docker-compose.yml down
 ```
 
 La base de datos se guarda en el volumen Docker `chess-core2_chess-sqlite`. `down` conserva los datos; `down -v` los borra.
+
+## Ejecutar backend y frontend localmente
+
+El backend también se puede ejecutar como proceso Java sin Kong ni NGINX. Desde la raíz, compila los módulos:
+
+```powershell
+mvn -pl backend/match-service -am package -DskipTests
+```
+
+En Windows, arranca Javalin con:
+
+```powershell
+$env:CHESS_PORT = "8080"
+$env:CHESS_DB_PATH = "data/match.db"
+$env:CHESS_AUTH_DB_PATH = "data/auth.db"
+$env:CHESS_PLAYER_DB_PATH = "data/player.db"
+java -cp "backend\match-service\target\chess-match-service-1.0-SNAPSHOT.jar;backend\match-service\target\dependency\*;backend\game\target\chess-game-1.0-SNAPSHOT.jar" software.ulpgc.chess.MatchServiceMain
+```
+
+Javalin sirve los archivos estáticos de `frontend/` desde el mismo origen que la API, así que al arrancar ese proceso quedan disponibles ambos en <http://localhost:8080>. Para separar procesos en despliegue, Compose pone Kong y NGINX delante de las réplicas Java.
 
 ## Estructura
 
@@ -43,7 +71,33 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 
 `SqliteDialect` centraliza las sentencias y la creación de tablas específicas de SQLite. Los repositorios JDBC las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` monta esas dependencias y actualiza la interfaz.
 
-Las comprobaciones del servicio del frontend usan el test runner integrado de Node.js y un adaptador falso, sin instalar dependencias. Desde `frontend/`, ejecuta `npm test`.
+### Componentes del backend
+
+- `backend/game/.../domain/ChessGame`: tablero, turnos, reloj, movimientos y reglas que se validan.
+- `backend/match-service/.../usecases/RoomService` y `AccountService`: creación y unión a salas, jugadas, registro e inicio de sesión.
+- `backend/match-service/.../ports/out`: contratos `RoomRepository`, `AuthRepository` y `PlayerRepository`.
+- `backend/match-service/.../adapters/in/http/ChessHttpServer`: rutas HTTP y conversión de peticiones/respuestas.
+- `backend/match-service/.../adapters/out`: implementación SQLite de los puertos.
+
+### Componentes del frontend
+
+- `frontend/app.js`: eventos del navegador, presentación del tablero y composición de dependencias.
+- `frontend/application/ChessService`: acciones que necesita la interfaz.
+- `frontend/ports/ChessServicePort`: contrato que permite sustituir la comunicación.
+- `frontend/adapters/HttpChessService` y `http-api.js`: traducción del contrato a peticiones HTTP.
+- `frontend/test`: adaptador falso usado para probar los casos de uso sin servidor.
+
+### Modelo de datos
+
+`UserAccount` guarda identificador, nombre de usuario, salt y hash de contraseña. `PlayerProfile` contiene el nombre visible y estadísticas. `ChessGame` representa la sala/partida, sus jugadores, control de tiempo y estado; los movimientos se guardan en orden y se reproducen para reconstruir el tablero. Las sesiones guardan hashes de token. La persistencia separa esos datos en `auth.db`, `player.db` y `match.db`.
+
+## Aportación propia
+
+El modo contra bot permite probar una partida sin una segunda persona: el bot selecciona una jugada legal aleatoria. Las ayudas visuales de selección y las indicaciones de jaque hacen más fácil entender qué movimientos están disponibles. El modo bot está pensado como una ampliación pequeña que encaja con la idea central de crear y jugar partidas en salas.
+
+## Comprobaciones
+
+Desde `frontend/`, ejecuta `npm test` para verificar el contrato entre `ChessService` y un adaptador falso. Para comprobar manualmente el flujo completo desde una copia limpia, levanta Docker con el comando de arriba, registra dos cuentas en dos ventanas, crea una sala, únete con el código, haz varios movimientos y reinicia los contenedores para revisar que la partida sigue guardada. El test runner integrado de Node.js no requiere instalar paquetes.
 
 ## Arquitectura Docker
 
