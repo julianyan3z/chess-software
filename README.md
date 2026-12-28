@@ -31,12 +31,16 @@ backend/
     Dockerfile                  imagen del servidor Java
     nginx/default.conf          reparto de peticiones entre réplicas
     kong/kong.yml                rutas y límite de solicitudes del API Gateway
-frontend/                       interfaz web servida por Javalin
+frontend/
+  application/                  acciones que usa la interfaz
+  ports/                        contrato entre aplicación y servidor
+  adapters/                     transporte HTTP y adaptación a rutas
+  app.js                        interfaz y composición de dependencias
 docs/architecture.md            esquema de componentes
 scripts/open-web.ps1            abre la aplicación en el navegador
 ```
 
-`SqliteDialect` centraliza las sentencias y la creación de tablas específicas de SQLite. Los repositorios JDBC las ejecutan; los casos de uso dependen de puertos y no contienen SQL.
+`SqliteDialect` centraliza las sentencias y la creación de tablas específicas de SQLite. Los repositorios JDBC las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` monta esas dependencias y actualiza la interfaz.
 
 ## Arquitectura Docker
 
