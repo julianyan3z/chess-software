@@ -14,7 +14,7 @@ import java.util.UUID;
 
 /** Handles the actions a player can perform in a chess room. */
 public final class RoomService {
-    private static final long BOT_THINKING_MILLIS = 1_200;
+    private static final long BOT_THINKING_MILLIS = 350;
     private final RoomRepository repository;
 
     public RoomService(RoomRepository repository) {
