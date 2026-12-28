@@ -1,16 +1,10 @@
-const API = '/api';
+import { createHttpApi } from './adapters/http-api.js';
+
 const TOKEN_KEY = 'chess.rooms.session';
 const symbols = {P:'♙',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔'};
 const state = {token:localStorage.getItem(TOKEN_KEY), player:null, room:null, selected:null, targets:new Set(), whiteMs:0, blackMs:0, lastClock:Date.now(), busy:false};
 const $ = id => document.getElementById(id);
-
-async function request(path, options={}) {
-  const headers = {'Content-Type':'application/json', ...(state.token?{Authorization:`Bearer ${state.token}`}:{})};
-  const response = await fetch(API+path, {...options, headers:{...headers,...options.headers}});
-  const payload = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(payload.error || `Error HTTP ${response.status}`);
-  return payload;
-}
+const api = createHttpApi(() => state.token);
 
 function showMessage(id,text,isError=true) { const el=$(id); el.textContent=text; el.classList.toggle('success',!isError); }
 function showScreen(name) {
@@ -36,7 +30,7 @@ $('auth-form').addEventListener('submit',async event=>{
   event.preventDefault(); const button=$('auth-submit'); button.disabled=true;
   showMessage('auth-message',registering?'Creando cuenta…':'Comprobando tus datos…',false);
   try {
-    const data=await request(registering?'/register':'/login',{method:'POST',body:JSON.stringify({username:$('username').value.trim(),password:$('password').value})});
+    const data=await api.post(registering?'/register':'/login',{username:$('username').value.trim(),password:$('password').value});
     state.token=data.token; state.player=data.player; localStorage.setItem(TOKEN_KEY,data.token); enterLobby();
   } catch(error) { showMessage('auth-message',error.message); }
   finally {button.disabled=false;}
@@ -50,7 +44,7 @@ function enterLobby(){
 async function createRoom(bot){
   setBusy(true);
   try {
-    const room=await request('/rooms',{method:'POST',body:JSON.stringify({timeControl:Number($('time-control').value),bot})});
+    const room=await api.post('/rooms',{timeControl:Number($('time-control').value),bot});
     showRoom(room);
   } catch(error){showMessage('lobby-message',error.message);}
   finally{setBusy(false);}
@@ -62,7 +56,7 @@ $('room-code').addEventListener('keydown',event=>{if(event.key==='Enter')joinRoo
 async function joinRoom(){
   const code=$('room-code').value.trim().toUpperCase(); if(!code){showMessage('lobby-message','Escribe el código de la sala.');return;}
   setBusy(true);
-  try { const room=await request(`/rooms/${encodeURIComponent(code)}`); const joined=room.black?room:await request(`/rooms/${encodeURIComponent(code)}/join`,{method:'POST',body:'{}'}); showRoom(joined); }
+  try { const room=await api.get(`/rooms/${encodeURIComponent(code)}`); const joined=room.black?room:await api.post(`/rooms/${encodeURIComponent(code)}/join`); showRoom(joined); }
   catch(error){showMessage('lobby-message',error.message);}
   finally{setBusy(false);}
 }
@@ -70,7 +64,7 @@ async function joinRoom(){
 async function refreshRooms(){
   if(!state.token||$('lobby-screen').hidden)return;
   try {
-    const rooms=await request('/rooms'); const list=$('rooms-list'); list.replaceChildren();
+    const rooms=await api.get('/rooms'); const list=$('rooms-list'); list.replaceChildren();
     if(!rooms.length){list.innerHTML='<div class="empty-state">Todavía no hay salas. ¡Crea la primera!</div>';return;}
     for(const room of rooms){
       const row=document.createElement('div');row.className='room-row';
@@ -127,7 +121,7 @@ function selectSquare(index){
   const from=state.selected;state.selected=null;state.targets.clear();renderBoard();submitMove(from,name);
 }
 async function submitMove(from,to){
-  try{const room=await request(`/rooms/${encodeURIComponent(state.room.code)}/moves`,{method:'POST',body:JSON.stringify({from,to})});showRoom(room);}
+  try{const room=await api.post(`/rooms/${encodeURIComponent(state.room.code)}/moves`,{from,to});showRoom(room);}
   catch(error){$('turn-message').textContent=error.message;$('turn-message').classList.add('error');}
 }
 
@@ -218,7 +212,7 @@ setInterval(()=>{if(!$('lobby-screen').hidden)refreshRooms();},7000);
 setInterval(async()=>{
   if(!state.room||$('game-screen').hidden||state.busy)return;
   try{
-    const room=await request(`/rooms/${encodeURIComponent(state.room.code)}`);
+    const room=await api.get(`/rooms/${encodeURIComponent(state.room.code)}`);
     const previous=state.room;
     const positionChanged=room.moves.length!==previous.moves.length
       ||room.status!==previous.status
@@ -233,5 +227,5 @@ setInterval(async()=>{
 },2500);
 
 if(state.token){
-  request('/me').then(player=>{state.player=player;enterLobby();}).catch(()=>{localStorage.removeItem(TOKEN_KEY);state.token=null;showScreen('auth');});
+  api.get('/me').then(player=>{state.player=player;enterLobby();}).catch(()=>{localStorage.removeItem(TOKEN_KEY);state.token=null;showScreen('auth');});
 } else showScreen('auth');
