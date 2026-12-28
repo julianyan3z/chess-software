@@ -111,7 +111,7 @@ Kong enruta `/api` y la web; limita el API a 120 solicitudes por minuto. NGINX d
 
 - Registro e inicio de sesión; las contraseñas se derivan con PBKDF2 y las sesiones se guardan como hashes.
 - Salas para dos cuentas, historial de movimientos y relojes de 3, 5, 10 o 30 minutos.
-- Modo contra un bot que escoge una jugada legal aleatoria.
+- Modo contra un bot sencillo: espera un momento antes de mover y, si puede, elige una jugada legal sin captura para que la partida sea más tranquila.
 - Detección de jaque, jaque mate y tablas por ahogado. Se impiden las jugadas que dejan al propio rey en jaque.
 
 Las reglas todavía no cubren todas las situaciones oficiales: faltan enroque, promoción de peones y captura al paso. El bot no tiene niveles de dificultad.

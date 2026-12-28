@@ -123,8 +123,23 @@ function selectSquare(index){
   const from=state.selected;state.selected=null;state.targets.clear();renderBoard();submitMove(from,name);
 }
 async function submitMove(from,to){
-  try{const room=await chessService.playMove(state.room.code,from,to);showRoom(room);}
-  catch(error){$('turn-message').textContent=error.message;$('turn-message').classList.add('error');}
+  const previousRoom=state.room;
+  const botIsPlaying=previousRoom.botGame&&previousRoom.turn==='WHITE';
+  if(botIsPlaying){
+    const board=previousRoom.board.slice(),fromIndex=squareIndex(from),toIndex=squareIndex(to);
+    board[toIndex]=board[fromIndex];board[fromIndex]='';
+    state.room={...previousRoom,board,moves:[...previousRoom.moves,`${from}${to}`],turn:'BLACK',currentPlayer:previousRoom.black};
+    state.busy=true;state.lastClock=Date.now();
+    $('game-status').textContent='El bot está pensando';
+    $('turn-message').textContent='El bot está pensando…';
+    renderBoard();renderMoves();updateClockLabels();
+  }
+  try{const room=await chessService.playMove(previousRoom.code,from,to);showRoom(room);}
+  catch(error){
+    if(botIsPlaying)showRoom(previousRoom);
+    $('turn-message').textContent=error.message;$('turn-message').classList.add('error');
+  }
+  finally{if(botIsPlaying)state.busy=false;}
 }
 
 function legalTargets(from){

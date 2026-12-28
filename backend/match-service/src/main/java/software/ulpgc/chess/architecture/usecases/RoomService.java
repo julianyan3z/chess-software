@@ -14,6 +14,7 @@ import java.util.UUID;
 
 /** Handles the actions a player can perform in a chess room. */
 public final class RoomService {
+    private static final long BOT_THINKING_MILLIS = 1_200;
     private final RoomRepository repository;
 
     public RoomService(RoomRepository repository) {
@@ -45,6 +46,14 @@ public final class RoomService {
         StoredRoom storedRoom = findStoredRoom(roomCode);
         ChessGame game = storedRoom.game();
         game.move(cleanPlayerName(playerName), from, to);
+        if (game.botGame() && "ACTIVE".equals(game.status())) {
+            try {
+                Thread.sleep(BOT_THINKING_MILLIS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Se interrumpió el turno del bot.", exception);
+            }
+        }
         game.playBotMove();
         return repository.update(game, storedRoom.revision()).game();
     }

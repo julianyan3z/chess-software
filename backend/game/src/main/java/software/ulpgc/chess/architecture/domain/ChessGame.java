@@ -70,13 +70,18 @@ public final class ChessGame {
     public void playBotMove() {
         if(!botGame || isWaiting() || isWhiteTurn() || finished) return;
         java.util.List<String> choices=new java.util.ArrayList<>();
+        java.util.List<String> quietChoices=new java.util.ArrayList<>();
         for(int from=0;from<64;from++) for(int to=0;to<64;to++) {
             char piece=board[from], target=board[to];
             if(piece!='\0' && Character.isLowerCase(piece) && (target=='\0' || Character.isUpperCase(target))
-                    && Character.toUpperCase(target)!='K' && isMoveAllowed(piece,from,to,target,false))
+                    && Character.toUpperCase(target)!='K' && isMoveAllowed(piece,from,to,target,false)) {
                 choices.add(squareName(from)+squareName(to));
+                if(target=='\0') quietChoices.add(squareName(from)+squareName(to));
+            }
         }
         if(!choices.isEmpty()) {
+            // Keep the beginner bot calm: it captures only when it has no quiet legal move.
+            if(!quietChoices.isEmpty()) choices=quietChoices;
             String move=choices.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(choices.size()));
             move("Chess Bot",move.substring(0,2),move.substring(2));
         }
