@@ -66,6 +66,8 @@ Las reglas todavía no cubren todas las situaciones oficiales: faltan enroque, p
 
 La web y el backend usan el origen `http://localhost:8080`. Excepto `GET /api/health`, `POST /api/register` y `POST /api/login`, las rutas requieren `Authorization: Bearer <token>`.
 
+El detalle de cuerpos JSON, respuestas, estados y errores está en [docs/api-contract.md](docs/api-contract.md).
+
 | Ruta | Uso |
 | --- | --- |
 | `GET /api/health` | Estado y nombre de la réplica. |
