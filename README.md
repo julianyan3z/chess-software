@@ -36,11 +36,14 @@ frontend/
   ports/                        contrato entre aplicación y servidor
   adapters/                     transporte HTTP y adaptación a rutas
   app.js                        interfaz y composición de dependencias
+  test/                         dobles de prueba para casos de uso
 docs/architecture.md            esquema de componentes
 scripts/open-web.ps1            abre la aplicación en el navegador
 ```
 
 `SqliteDialect` centraliza las sentencias y la creación de tablas específicas de SQLite. Los repositorios JDBC las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` monta esas dependencias y actualiza la interfaz.
+
+Las comprobaciones del servicio del frontend usan el test runner integrado de Node.js y un adaptador falso, sin instalar dependencias. Desde `frontend/`, ejecuta `npm test`.
 
 ## Arquitectura Docker
 

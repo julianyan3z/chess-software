@@ -1,0 +1,8 @@
+{
+  "name": "chess-rooms-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
