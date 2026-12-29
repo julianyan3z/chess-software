@@ -18,6 +18,7 @@ public final class ChessGame {
     private long blackMillis;
     private Instant clockStartedAt;
     private final char[] board = new char[64];
+    private final ChessRules rules = new ChessRules(board);
     private final List<String> moves = new ArrayList<>();
     private boolean finished;
     private String finishReason;
@@ -74,7 +75,7 @@ public final class ChessGame {
         for(int from=0;from<64;from++) for(int to=0;to<64;to++) {
             char piece=board[from], target=board[to];
             if(piece!='\0' && Character.isLowerCase(piece) && (target=='\0' || Character.isUpperCase(target))
-                    && Character.toUpperCase(target)!='K' && isMoveAllowed(piece,from,to,target,false)) {
+                    && Character.toUpperCase(target)!='K' && rules.allowsMove(piece,from,to,target,false)) {
                 choices.add(squareName(from)+squareName(to));
                 if(target=='\0') quietChoices.add(squareName(from)+squareName(to));
             }
@@ -140,120 +141,18 @@ public final class ChessGame {
     }
 
     private void checkMoveIsLegal(char piece, int from, int to, char capturedPiece, boolean whiteTurn) {
-        if (!isMoveAllowed(piece, from, to, capturedPiece, whiteTurn)) {
+        if (!rules.allowsMove(piece, from, to, capturedPiece, whiteTurn)) {
             throw new IllegalArgumentException("Ese movimiento es ilegal o deja a tu rey en jaque.");
         }
     }
 
-    private boolean isMoveAllowed(char piece, int from, int to, char capturedPiece, boolean whiteSide) {
-        if (!isLegalMove(piece, from, to, capturedPiece) || Character.toUpperCase(capturedPiece) == 'K') {
-            return false;
-        }
-        char originalTarget = board[to];
-        board[to] = piece;
-        board[from] = 0;
-        boolean kingIsSafe = !isKingInCheck(whiteSide);
-        board[from] = piece;
-        board[to] = originalTarget;
-        return kingIsSafe;
-    }
-
     private void updateGameResult() {
         boolean sideToMoveIsWhite = isWhiteTurn();
-        if (hasLegalMove(sideToMoveIsWhite)) {
+        if (rules.hasLegalMove(sideToMoveIsWhite)) {
             return;
         }
         finished = true;
-        finishReason = isKingInCheck(sideToMoveIsWhite) ? "CHECKMATE" : "STALEMATE";
-    }
-
-    private boolean hasLegalMove(boolean whiteSide) {
-        for (int from = 0; from < board.length; from++) {
-            char piece = board[from];
-            if (piece == 0 || Character.isUpperCase(piece) != whiteSide) {
-                continue;
-            }
-            for (int to = 0; to < board.length; to++) {
-                char target = board[to];
-                if (target != 0 && (Character.isUpperCase(target) == whiteSide
-                        || Character.toUpperCase(target) == 'K')) {
-                    continue;
-                }
-                if (isMoveAllowed(piece, from, to, target, whiteSide)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private boolean isLegalMove(char piece, int from, int to, char capturedPiece) {
-        int sourceFile = from % 8;
-        int sourceRank = from / 8;
-        int targetFile = to % 8;
-        int targetRank = to / 8;
-        int fileChange = targetFile - sourceFile;
-        int rankChange = targetRank - sourceRank;
-
-        if (fileChange == 0 && rankChange == 0) {
-            return false;
-        }
-
-        switch (Character.toUpperCase(piece)) {
-            case 'P':
-                return canMovePawn(piece, sourceFile, sourceRank, fileChange, rankChange, capturedPiece);
-            case 'N':
-                return Math.abs(fileChange) * Math.abs(rankChange) == 2;
-            case 'K':
-                return Math.max(Math.abs(fileChange), Math.abs(rankChange)) == 1;
-            case 'R':
-                return (fileChange == 0 || rankChange == 0) && pathIsClear(from, to);
-            case 'B':
-                return Math.abs(fileChange) == Math.abs(rankChange) && pathIsClear(from, to);
-            case 'Q':
-                boolean straight = fileChange == 0 || rankChange == 0;
-                boolean diagonal = Math.abs(fileChange) == Math.abs(rankChange);
-                return (straight || diagonal) && pathIsClear(from, to);
-            default:
-                return false;
-        }
-    }
-
-    private boolean canMovePawn(char pawn, int sourceFile, int sourceRank,
-                                int fileChange, int rankChange, char capturedPiece) {
-        boolean whitePawn = Character.isUpperCase(pawn);
-        int forward = whitePawn ? -1 : 1;
-        int startingRank = whitePawn ? 6 : 1;
-
-        if (fileChange == 0 && capturedPiece == 0 && rankChange == forward) {
-            return true;
-        }
-        if (fileChange == 0 && capturedPiece == 0 && sourceRank == startingRank
-                && rankChange == 2 * forward) {
-            int middleSquare = (sourceRank + forward) * 8 + sourceFile;
-            return board[middleSquare] == 0;
-        }
-        return Math.abs(fileChange) == 1 && rankChange == forward && capturedPiece != 0;
-    }
-
-    private boolean pathIsClear(int from, int to) {
-        int sourceFile = from % 8;
-        int sourceRank = from / 8;
-        int targetFile = to % 8;
-        int targetRank = to / 8;
-        int fileStep = Integer.signum(targetFile - sourceFile);
-        int rankStep = Integer.signum(targetRank - sourceRank);
-        int file = sourceFile + fileStep;
-        int rank = sourceRank + rankStep;
-
-        while (file != targetFile || rank != targetRank) {
-            if (board[rank * 8 + file] != 0) {
-                return false;
-            }
-            file += fileStep;
-            rank += rankStep;
-        }
-        return true;
+        finishReason = rules.isKingInCheck(sideToMoveIsWhite) ? "CHECKMATE" : "STALEMATE";
     }
 
     /** Returns the player whose king is currently attacked, or {@code null}. */
@@ -262,64 +161,13 @@ public final class ChessGame {
             return null;
         }
 
-        if (isKingInCheck(true)) {
+        if (rules.isKingInCheck(true)) {
             return whitePlayer;
         }
-        if (isKingInCheck(false)) {
+        if (rules.isKingInCheck(false)) {
             return blackPlayer;
         }
         return null;
-    }
-
-    private boolean isKingInCheck(boolean whiteKing) {
-        char king = whiteKing ? 'K' : 'k';
-        int kingIndex = findPiece(king);
-        if (kingIndex < 0) {
-            return false;
-        }
-
-        for (int index = 0; index < board.length; index++) {
-            char piece = board[index];
-            if (piece != 0 && Character.isUpperCase(piece) != whiteKing
-                    && attacksSquare(piece, index, kingIndex)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private int findPiece(char pieceToFind) {
-        for (int index = 0; index < board.length; index++) {
-            if (board[index] == pieceToFind) {
-                return index;
-            }
-        }
-        return -1;
-    }
-
-    private boolean attacksSquare(char piece, int from, int target) {
-        int fileChange = target % 8 - from % 8;
-        int rankChange = target / 8 - from / 8;
-
-        switch (Character.toUpperCase(piece)) {
-            case 'P':
-                int forward = Character.isUpperCase(piece) ? -1 : 1;
-                return Math.abs(fileChange) == 1 && rankChange == forward;
-            case 'N':
-                return Math.abs(fileChange) * Math.abs(rankChange) == 2;
-            case 'K':
-                return Math.max(Math.abs(fileChange), Math.abs(rankChange)) == 1;
-            case 'R':
-                return (fileChange == 0 || rankChange == 0) && pathIsClear(from, target);
-            case 'B':
-                return Math.abs(fileChange) == Math.abs(rankChange) && pathIsClear(from, target);
-            case 'Q':
-                boolean straight = fileChange == 0 || rankChange == 0;
-                boolean diagonal = Math.abs(fileChange) == Math.abs(rankChange);
-                return (straight || diagonal) && pathIsClear(from, target);
-            default:
-                return false;
-        }
     }
 
     private boolean isWhiteTurn() {
