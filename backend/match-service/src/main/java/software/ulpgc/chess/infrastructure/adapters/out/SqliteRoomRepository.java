@@ -14,7 +14,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,9 +23,10 @@ import java.util.Optional;
 public final class SqliteRoomRepository implements RoomRepository {
     private final String databaseUrl;
     private final SqliteDialect dialect;
+    private final SqliteRoomMapper roomMapper = new SqliteRoomMapper();
 
-    public SqliteRoomRepository(Path databaseFile,SqliteDialect dialect) throws IOException {
-        this.dialect=dialect;
+    public SqliteRoomRepository(Path databaseFile, SqliteDialect dialect) throws IOException {
+        this.dialect = dialect;
         createDatabaseDirectory(databaseFile);
         this.databaseUrl = "jdbc:sqlite:" + databaseFile.toAbsolutePath();
         initializeDatabase();
@@ -39,7 +39,7 @@ public final class SqliteRoomRepository implements RoomRepository {
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, roomCode.toUpperCase(Locale.ROOT));
             try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next() ? Optional.of(readRoom(resultSet)) : Optional.empty();
+                return resultSet.next() ? Optional.of(roomMapper.readStoredRoom(resultSet)) : Optional.empty();
             }
         } catch (SQLException | RuntimeException exception) {
             throw databaseError("No se pudo consultar la sala.", exception);
@@ -54,7 +54,7 @@ public final class SqliteRoomRepository implements RoomRepository {
              ResultSet resultSet = statement.executeQuery(sql)) {
             List<StoredRoom> rooms = new ArrayList<>();
             while (resultSet.next()) {
-                rooms.add(readRoom(resultSet));
+                rooms.add(roomMapper.readStoredRoom(resultSet));
             }
             return rooms;
         } catch (SQLException | RuntimeException exception) {
@@ -67,7 +67,7 @@ public final class SqliteRoomRepository implements RoomRepository {
         String sql = dialect.insertRoom();
         try (Connection connection = openConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
-            bindGame(statement, game);
+            roomMapper.bindNewRoom(statement, game);
             statement.executeUpdate();
             return new StoredRoom(game, 0);
         } catch (SQLException exception) {
@@ -80,16 +80,7 @@ public final class SqliteRoomRepository implements RoomRepository {
         String sql = dialect.updateRoom();
         try (Connection connection = openConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, game.white());
-            statement.setString(2, game.black());
-            statement.setString(3, game.createdAt().toString());
-            statement.setString(4, String.join(",", game.moves()));
-            statement.setInt(5,game.timeControlMinutes());
-            statement.setInt(6,game.botGame()?1:0);
-            statement.setLong(7,game.storedWhiteMillis()); statement.setLong(8,game.storedBlackMillis());
-            statement.setString(9,game.clockStartedAt()==null?null:game.clockStartedAt().toString());
-            statement.setString(10, game.code().toUpperCase(Locale.ROOT));
-            statement.setInt(11, expectedRevision);
+            roomMapper.bindUpdatedRoom(statement, game, expectedRevision);
 
             if (statement.executeUpdate() != 1) {
                 throw new IllegalStateException(
@@ -131,51 +122,17 @@ public final class SqliteRoomRepository implements RoomRepository {
         }
     }
 
-    private static void bindGame(PreparedStatement statement, ChessGame game) throws SQLException {
-        statement.setString(1, game.code().toUpperCase(Locale.ROOT));
-        statement.setString(2, game.id());
-        statement.setString(3, game.white());
-        statement.setString(4, game.black());
-        statement.setString(5, game.createdAt().toString());
-        statement.setString(6, String.join(",", game.moves()));
-        statement.setInt(7,game.timeControlMinutes());
-        statement.setInt(8,game.botGame()?1:0);
-        statement.setLong(9,game.storedWhiteMillis()); statement.setLong(10,game.storedBlackMillis());
-        statement.setString(11,game.clockStartedAt()==null?null:game.clockStartedAt().toString());
-    }
-
-    private static StoredRoom readRoom(ResultSet resultSet) throws SQLException {
-        try {
-            String blackPlayer = resultSet.getString("black_player");
-            ChessGame game = new ChessGame(
-                    resultSet.getString("game_id"),
-                    resultSet.getString("room_code"),
-                    resultSet.getString("white_player"),
-                    blackPlayer,
-                    Instant.parse(resultSet.getString("created_at")),
-                    resultSet.getInt("time_control_minutes"),resultSet.getInt("bot_game")!=0,
-                    resultSet.getLong("white_millis"),resultSet.getLong("black_millis"),
-                    resultSet.getString("clock_started_at")==null?null:Instant.parse(resultSet.getString("clock_started_at")));
-            replaySavedMoves(game, resultSet.getString("moves"));
-            return new StoredRoom(game, resultSet.getInt("revision"));
-        } catch (RuntimeException exception) {
-            throw new SQLException("La sala guardada contiene datos inválidos.", exception);
+    private static void addColumnIfMissing(Connection connection, String name, String definition) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet columns = statement.executeQuery("PRAGMA table_info(chess_rooms)")) {
+            while (columns.next()) {
+                if (columns.getString("name").equalsIgnoreCase(name)) {
+                    return;
+                }
+            }
         }
-    }
-
-    private static void addColumnIfMissing(Connection connection,String name,String definition) throws SQLException {
-        try(Statement statement=connection.createStatement();ResultSet columns=statement.executeQuery("PRAGMA table_info(chess_rooms)")) {
-            while(columns.next()) if(columns.getString("name").equalsIgnoreCase(name)) return;
-        }
-        try(Statement statement=connection.createStatement()) { statement.execute("ALTER TABLE chess_rooms ADD COLUMN "+name+" "+definition); }
-    }
-
-    private static void replaySavedMoves(ChessGame game, String savedMoves) {
-        if (savedMoves == null || savedMoves.isBlank()) {
-            return;
-        }
-        for (String move : savedMoves.split(",")) {
-            game.replay(move);
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE chess_rooms ADD COLUMN " + name + " " + definition);
         }
     }
 

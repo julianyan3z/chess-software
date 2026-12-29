@@ -79,6 +79,7 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 - `backend/match-service/.../ports/out`: contratos `RoomRepository`, `AuthRepository` y `PlayerRepository`.
 - `backend/match-service/.../adapters/in/http/ChessHttpServer`: rutas HTTP y conversión de peticiones/respuestas.
 - `backend/match-service/.../adapters/out`: implementación SQLite de los puertos.
+- `SqliteRoomMapper`: convierte las filas SQLite de una sala al modelo `StoredRoom` y prepara sus parámetros de persistencia.
 
 ### Componentes del frontend
 
