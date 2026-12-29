@@ -93,11 +93,22 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 
 ## Aportación propia
 
-El modo contra bot permite probar una partida sin una segunda persona: el bot selecciona una jugada legal aleatoria. Las ayudas visuales de selección y las indicaciones de jaque hacen más fácil entender qué movimientos están disponibles. El modo bot está pensado como una ampliación pequeña que encaja con la idea central de crear y jugar partidas en salas.
+El modo contra bot permite practicar sin una segunda persona. El bot elige una jugada legal al azar, espera brevemente antes de mover y evita capturar si tiene otra jugada legal tranquila. Las marcas de destino y los avisos de jaque también ayudan a entender qué movimientos están disponibles. Son ayudas sencillas que encajan con la idea principal de crear y jugar partidas en salas.
 
 ## Comprobaciones
 
-Desde `frontend/`, ejecuta `npm test` para verificar el contrato entre `ChessService` y un adaptador falso. Para comprobar manualmente el flujo completo desde una copia limpia, levanta Docker con el comando de arriba, registra dos cuentas en dos ventanas, crea una sala, únete con el código, haz varios movimientos y reinicia los contenedores para revisar que la partida sigue guardada. El test runner integrado de Node.js no requiere instalar paquetes.
+Desde `frontend/`, ejecuta `npm test`. Estas pruebas usan un adaptador falso para comprobar las acciones de `ChessService` sin iniciar el backend.
+
+Para la comprobación manual, levanta Docker con el comando de arriba y sigue este flujo:
+
+1. Registra dos cuentas y abre la aplicación en dos ventanas.
+2. Crea una sala con una cuenta y únete desde la otra usando el código.
+3. Haz varios movimientos legales y comprueba que ambas ventanas muestran el mismo tablero.
+4. Intenta enviar una jugada ilegal y comprueba que el servidor devuelve un error.
+5. Consulta el estado y los movimientos guardados de la sala.
+6. Reinicia los contenedores sin borrar el volumen y comprueba que la partida sigue disponible.
+
+Las capturas de la interfaz se guardarán en [`docs/capturas`](docs/capturas/README.md).
 
 ## Arquitectura Docker
 
@@ -114,7 +125,7 @@ Kong enruta `/api` y la web; limita el API a 120 solicitudes por minuto. NGINX d
 - Modo contra un bot sencillo: espera brevemente antes de mover y, si puede, elige una jugada legal sin captura para que la partida sea más tranquila.
 - Detección de jaque, jaque mate y tablas por ahogado. Se impiden las jugadas que dejan al propio rey en jaque.
 
-Las reglas todavía no cubren todas las situaciones oficiales: faltan enroque, promoción de peones y captura al paso. El bot no tiene niveles de dificultad.
+Las reglas todavía no cubren todas las situaciones oficiales: faltan enroque, promoción de peones y captura al paso. El bot tiene una única estrategia sencilla y no ofrece niveles configurables.
 
 ## API
 
