@@ -4,6 +4,7 @@ import software.ulpgc.chess.architecture.model.AuthenticatedPlayer;
 import software.ulpgc.chess.architecture.model.LoginSession;
 import software.ulpgc.chess.architecture.model.PlayerProfile;
 import software.ulpgc.chess.architecture.model.UserAccount;
+import software.ulpgc.chess.architecture.ports.in.AccountUseCases;
 import software.ulpgc.chess.architecture.ports.out.AuthRepository;
 import software.ulpgc.chess.architecture.ports.out.PlayerRepository;
 
@@ -19,7 +20,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 /** Registers players and issues opaque sessions stored as hashes. */
-public final class AccountService {
+public final class AccountService implements AccountUseCases {
     private static final int ITERATIONS = 120_000;
     private static final int KEY_BITS = 256;
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -28,6 +29,7 @@ public final class AccountService {
 
     public AccountService(AuthRepository auth, PlayerRepository players) { this.auth=auth; this.players=players; }
 
+    @Override
     public LoginSession register(String username, String password) throws IOException {
         String clean = validateUsername(username);
         validatePassword(password);
@@ -40,6 +42,7 @@ public final class AccountService {
         return newSession(new AuthenticatedPlayer(id,clean,clean));
     }
 
+    @Override
     public LoginSession login(String username, String password) throws IOException {
         if(username==null || password==null) throw invalidCredentials();
         UserAccount user=auth.findUserByUsername(username.trim()).orElseThrow(AccountService::invalidCredentials);
@@ -51,6 +54,7 @@ public final class AccountService {
         return newSession(new AuthenticatedPlayer(user.id(),user.username(),profile.nickname()));
     }
 
+    @Override
     public AuthenticatedPlayer authenticate(String token) throws IOException {
         if(token==null || token.isBlank()) throw new IllegalArgumentException("Inicia sesión para continuar.");
         String id=auth.findUserIdBySession(sha256(token),Instant.now()).orElseThrow(() -> new IllegalArgumentException("La sesión ha caducado. Vuelve a iniciar sesión."));

@@ -75,6 +75,7 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 
 - `backend/game/.../domain/ChessGame`: tablero, turnos, reloj, movimientos y reglas que se validan.
 - `backend/match-service/.../usecases/RoomService` y `AccountService`: creación y unión a salas, jugadas, registro e inicio de sesión.
+- `backend/match-service/.../ports/in`: contratos `RoomUseCases` y `AccountUseCases` que usa el adaptador HTTP.
 - `backend/match-service/.../ports/out`: contratos `RoomRepository`, `AuthRepository` y `PlayerRepository`.
 - `backend/match-service/.../adapters/in/http/ChessHttpServer`: rutas HTTP y conversión de peticiones/respuestas.
 - `backend/match-service/.../adapters/out`: implementación SQLite de los puertos.

@@ -2,6 +2,7 @@ package software.ulpgc.chess.architecture.usecases;
 
 import software.ulpgc.chess.architecture.domain.ChessGame;
 import software.ulpgc.chess.architecture.model.StoredRoom;
+import software.ulpgc.chess.architecture.ports.in.RoomUseCases;
 import software.ulpgc.chess.architecture.ports.out.RoomRepository;
 
 import java.io.IOException;
@@ -13,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Handles the actions a player can perform in a chess room. */
-public final class RoomService {
+public final class RoomService implements RoomUseCases {
     private static final long BOT_THINKING_MILLIS = 350;
     private final RoomRepository repository;
 
@@ -21,10 +22,12 @@ public final class RoomService {
         this.repository = repository;
     }
 
+    @Override
     public ChessGame createRoom(String playerName) throws IOException {
         return createRoom(playerName,10,false);
     }
 
+    @Override
     public ChessGame createRoom(String playerName,int timeControlMinutes,boolean botGame) throws IOException {
         if(!List.of(3,5,10,30).contains(timeControlMinutes)) throw new IllegalArgumentException("Elige un control de 3, 5, 10 o 30 minutos.");
         String cleanName = cleanPlayerName(playerName);
@@ -34,6 +37,7 @@ public final class RoomService {
         return repository.insert(game).game();
     }
 
+    @Override
     public ChessGame joinRoom(String roomCode, String playerName) throws IOException {
         StoredRoom storedRoom = findStoredRoom(roomCode);
         ChessGame game = storedRoom.game();
@@ -41,6 +45,7 @@ public final class RoomService {
         return repository.update(game, storedRoom.revision()).game();
     }
 
+    @Override
     public ChessGame playMove(String roomCode, String playerName,
                               String from, String to) throws IOException {
         StoredRoom storedRoom = findStoredRoom(roomCode);
@@ -58,10 +63,12 @@ public final class RoomService {
         return repository.update(game, storedRoom.revision()).game();
     }
 
+    @Override
     public ChessGame getRoom(String roomCode) throws IOException {
         return findStoredRoom(roomCode).game();
     }
 
+    @Override
     public List<ChessGame> listRooms() throws IOException {
         return repository.findAll().stream()
                 .map(StoredRoom::game)

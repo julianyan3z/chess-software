@@ -19,8 +19,10 @@ El módulo `backend/game` contiene las reglas y el estado del juego. `backend/ma
 ```mermaid
 flowchart LR
     Http[HTTP] --> HttpAdapter[ChessHttpServer]
-    HttpAdapter --> RoomUseCase[RoomService]
-    HttpAdapter --> AccountUseCase[AccountService]
+    HttpAdapter --> RoomInput[RoomUseCases input port]
+    HttpAdapter --> AccountInput[AccountUseCases input port]
+    RoomUseCase[RoomService] -.implements.-> RoomInput
+    AccountUseCase[AccountService] -.implements.-> AccountInput
     RoomUseCase --> Domain[ChessGame]
     RoomUseCase --> RoomPort[RoomRepository port]
     AccountUseCase --> AuthPort[AuthRepository port]
@@ -32,7 +34,7 @@ flowchart LR
     IdentitySqlite --> Database
 ```
 
-`ChessHttpServer` traduce HTTP a llamadas de casos de uso. `RoomService` y `AccountService` contienen la lógica de aplicación y usan interfaces de salida. Los adaptadores SQLite implementan esas interfaces; el dominio de ajedrez no depende de Javalin ni de JDBC.
+`ChessHttpServer` traduce HTTP a llamadas de los puertos de entrada `RoomUseCases` y `AccountUseCases`. `RoomService` y `AccountService` implementan esos contratos, contienen la lógica de aplicación y usan interfaces de salida. Los adaptadores SQLite implementan las interfaces de persistencia; el dominio de ajedrez no depende de Javalin ni de JDBC.
 
 ## Arquitectura ligera del frontend
 

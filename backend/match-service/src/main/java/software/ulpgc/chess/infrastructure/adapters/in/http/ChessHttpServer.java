@@ -5,8 +5,8 @@ import io.javalin.http.Context;
 import software.ulpgc.chess.architecture.domain.ChessGame;
 import software.ulpgc.chess.architecture.model.AuthenticatedPlayer;
 import software.ulpgc.chess.architecture.model.LoginSession;
-import software.ulpgc.chess.architecture.usecases.AccountService;
-import software.ulpgc.chess.architecture.usecases.RoomService;
+import software.ulpgc.chess.architecture.ports.in.AccountUseCases;
+import software.ulpgc.chess.architecture.ports.in.RoomUseCases;
 
 import java.io.IOException;
 import java.util.List;
@@ -17,11 +17,11 @@ import java.util.StringJoiner;
 public final class ChessHttpServer {
     private static final String API_PREFIX="/api";
     private final int port;
-    private final RoomService roomService;
-    private final AccountService accountService;
+    private final RoomUseCases roomService;
+    private final AccountUseCases accountService;
     private Javalin app;
 
-    public ChessHttpServer(int port,RoomService roomService,AccountService accountService) {
+    public ChessHttpServer(int port,RoomUseCases roomService,AccountUseCases accountService) {
         this.port=port; this.roomService=roomService; this.accountService=accountService;
     }
 
