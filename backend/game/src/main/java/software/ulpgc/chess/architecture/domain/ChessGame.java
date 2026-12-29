@@ -14,9 +14,7 @@ public final class ChessGame {
     private final Instant createdAt;
     private final int timeControlMinutes;
     private final boolean botGame;
-    private long whiteMillis;
-    private long blackMillis;
-    private Instant clockStartedAt;
+    private final ChessGameClock clock;
     private final char[] board = new char[64];
     private final ChessRules rules = new ChessRules(board);
     private final List<String> moves = new ArrayList<>();
@@ -42,7 +40,7 @@ public final class ChessGame {
         this.createdAt = createdAt;
         this.timeControlMinutes=timeControlMinutes;
         this.botGame=botGame;
-        this.whiteMillis=whiteMillis; this.blackMillis=blackMillis; this.clockStartedAt=clockStartedAt;
+        this.clock = new ChessGameClock(whiteMillis, blackMillis, clockStartedAt);
         setUpBoard();
     }
 
@@ -65,7 +63,7 @@ public final class ChessGame {
             throw new IllegalArgumentException("El creador ya ocupa el lado blanco.");
         }
         blackPlayer = playerName;
-        clockStartedAt=Instant.now();
+        clock.start();
     }
 
     public void playBotMove() {
@@ -111,8 +109,12 @@ public final class ChessGame {
         checkMoveIsLegal(movingPiece, sourceIndex, targetIndex, capturedPiece, whiteTurn);
 
         if(!replaying) {
-            updateClock(Instant.now());
-            if((whiteTurn?whiteMillis:blackMillis)<=0) { finished=true; throw new IllegalStateException("Se agotó el tiempo de "+(whiteTurn?whitePlayer:blackPlayer)+"."); }
+            clock.update(whiteTurn, isWaiting(), finished, Instant.now());
+            if (clock.timeLeft(whiteTurn, whiteTurn, isWaiting(), finished) <= 0) {
+                finished = true;
+                throw new IllegalStateException("Se agotó el tiempo de "
+                        + (whiteTurn ? whitePlayer : blackPlayer) + ".");
+            }
         }
 
         board[targetIndex] = movingPiece;
@@ -219,7 +221,9 @@ public final class ChessGame {
         if (finished) {
             return "FINISHED";
         }
-        if(!isWaiting() && (whiteTimeLeftMillis()<=0 || blackTimeLeftMillis()<=0)) return "FINISHED";
+        if (!isWaiting() && (whiteTimeLeftMillis() <= 0 || blackTimeLeftMillis() <= 0)) {
+            return "FINISHED";
+        }
         return isWaiting() ? "WAITING" : "ACTIVE";
     }
 
@@ -252,19 +256,12 @@ public final class ChessGame {
         };
     }
 
-    private void updateClock(Instant now) {
-        if(clockStartedAt==null || isWaiting() || finished) return;
-        long elapsed=Math.max(0,java.time.Duration.between(clockStartedAt,now).toMillis());
-        if(isWhiteTurn()) whiteMillis=Math.max(0,whiteMillis-elapsed); else blackMillis=Math.max(0,blackMillis-elapsed);
-        clockStartedAt=now;
+    public long whiteTimeLeftMillis() {
+        return clock.timeLeft(true, isWhiteTurn(), isWaiting(), finished);
     }
-    public long whiteTimeLeftMillis() { return timeLeft(true); }
-    public long blackTimeLeftMillis() { return timeLeft(false); }
-    private long timeLeft(boolean whiteSide) {
-        long remaining=whiteSide?whiteMillis:blackMillis;
-        if(clockStartedAt!=null && !isWaiting() && !finished && isWhiteTurn()==whiteSide)
-            remaining-=Math.max(0,java.time.Duration.between(clockStartedAt,Instant.now()).toMillis());
-        return Math.max(0,remaining);
+
+    public long blackTimeLeftMillis() {
+        return clock.timeLeft(false, isWhiteTurn(), isWaiting(), finished);
     }
 
     public String id() { return id; }
@@ -274,8 +271,8 @@ public final class ChessGame {
     public Instant createdAt() { return createdAt; }
     public int timeControlMinutes() { return timeControlMinutes; }
     public boolean botGame() { return botGame; }
-    public long storedWhiteMillis() { return whiteMillis; }
-    public long storedBlackMillis() { return blackMillis; }
-    public Instant clockStartedAt() { return clockStartedAt; }
+    public long storedWhiteMillis() { return clock.whiteMillis(); }
+    public long storedBlackMillis() { return clock.blackMillis(); }
+    public Instant clockStartedAt() { return clock.startedAt(); }
     public List<String> moves() { return Collections.unmodifiableList(moves); }
 }
