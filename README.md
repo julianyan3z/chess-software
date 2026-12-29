@@ -108,7 +108,21 @@ Para la comprobación manual, levanta Docker con el comando de arriba y sigue es
 5. Consulta el estado y los movimientos guardados de la sala.
 6. Reinicia los contenedores sin borrar el volumen y comprueba que la partida sigue disponible.
 
-Las capturas de la interfaz se guardarán en [`docs/capturas`](docs/capturas/README.md).
+Las capturas de la interfaz están en [`docs/capturas`](docs/capturas/README.md).
+
+## Capturas
+
+Tablero con una pieza seleccionada y sus destinos legales marcados:
+
+![Tablero con destinos legales](docs/capturas/tablero.png)
+
+Sala creada con su código para invitar a otro jugador:
+
+![Sala de juego esperando rival](docs/capturas/sala.png)
+
+Partida contra el bot con movimientos registrados:
+
+![Partida con historial de movimientos](docs/capturas/partida.png)
 
 ## Arquitectura Docker
 
