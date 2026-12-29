@@ -110,6 +110,12 @@ Para la comprobación manual, levanta Docker con el comando de arriba y sigue es
 
 Las capturas de la interfaz están en [`docs/capturas`](docs/capturas/README.md).
 
+### Resultados observados
+
+- `GET /api/health` respondió con estado `ok`.
+- En una partida de prueba, enviar `e2` a `e5` devolvió HTTP `400`; el historial siguió con cero movimientos.
+- Después de ejecutar `docker compose restart`, fue posible iniciar sesión otra vez y consultar la misma sala, que conservó el estado `ACTIVE`.
+
 ## Capturas
 
 Tablero con una pieza seleccionada y sus destinos legales marcados:
