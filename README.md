@@ -119,6 +119,7 @@ Las capturas de la interfaz están en [`docs/capturas`](docs/capturas/README.md)
 - En una partida de prueba, enviar `e2` a `e5` devolvió HTTP `400`; el historial siguió con cero movimientos.
 - Después de ejecutar `docker compose restart`, fue posible iniciar sesión otra vez y consultar la misma sala, que conservó el estado `ACTIVE`.
 - Dos sesiones de prueba crearon y ocuparon una sala; las jugadas `e2e4` y `e7e5` quedaron registradas y la sala siguió `ACTIVE`.
+- Se clonó la rama `develop` en una carpeta temporal y se construyó el stack desde cero con dos instancias del backend. La página principal respondió HTTP `200` y `GET /api/health` devolvió `ok`.
 
 ## Capturas
 
