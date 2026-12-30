@@ -17,6 +17,7 @@ public final class ChessGame {
     private final ChessGameClock clock;
     private final char[] board = new char[64];
     private final ChessRules rules = new ChessRules(board);
+    private final ChessBotMoveSelector botMoveSelector = new ChessBotMoveSelector(board, rules);
     private final List<String> moves = new ArrayList<>();
     private boolean finished;
     private String finishReason;
@@ -67,23 +68,12 @@ public final class ChessGame {
     }
 
     public void playBotMove() {
-        if(!botGame || isWaiting() || isWhiteTurn() || finished) return;
-        java.util.List<String> choices=new java.util.ArrayList<>();
-        java.util.List<String> quietChoices=new java.util.ArrayList<>();
-        for(int from=0;from<64;from++) for(int to=0;to<64;to++) {
-            char piece=board[from], target=board[to];
-            if(piece!='\0' && Character.isLowerCase(piece) && (target=='\0' || Character.isUpperCase(target))
-                    && Character.toUpperCase(target)!='K' && rules.allowsMove(piece,from,to,target,false)) {
-                choices.add(SquareNotation.toSquareName(from)+SquareNotation.toSquareName(to));
-                if(target=='\0') quietChoices.add(SquareNotation.toSquareName(from)+SquareNotation.toSquareName(to));
-            }
+        boolean isBotTurn = botGame && !isWaiting() && !isWhiteTurn() && !finished;
+        if (!isBotTurn) {
+            return;
         }
-        if(!choices.isEmpty()) {
-            // Keep the beginner bot calm: it captures only when it has no quiet legal move.
-            if(!quietChoices.isEmpty()) choices=quietChoices;
-            String move=choices.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(choices.size()));
-            move("Chess Bot",move.substring(0,2),move.substring(2));
-        }
+        botMoveSelector.selectMove().ifPresent(selectedMove ->
+                move(blackPlayer, selectedMove.sourceSquareName(), selectedMove.targetSquareName()));
     }
 
     public void move(String playerName, String from, String to) {
