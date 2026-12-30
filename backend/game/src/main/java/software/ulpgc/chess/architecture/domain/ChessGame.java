@@ -74,8 +74,8 @@ public final class ChessGame {
             char piece=board[from], target=board[to];
             if(piece!='\0' && Character.isLowerCase(piece) && (target=='\0' || Character.isUpperCase(target))
                     && Character.toUpperCase(target)!='K' && rules.allowsMove(piece,from,to,target,false)) {
-                choices.add(squareName(from)+squareName(to));
-                if(target=='\0') quietChoices.add(squareName(from)+squareName(to));
+                choices.add(SquareNotation.toSquareName(from)+SquareNotation.toSquareName(to));
+                if(target=='\0') quietChoices.add(SquareNotation.toSquareName(from)+SquareNotation.toSquareName(to));
             }
         }
         if(!choices.isEmpty()) {
@@ -94,8 +94,8 @@ public final class ChessGame {
             throw new IllegalStateException("La sala necesita dos jugadores.");
         }
 
-        int sourceIndex = squareIndex(from);
-        int targetIndex = squareIndex(to);
+        int sourceIndex = SquareNotation.toBoardIndex(from);
+        int targetIndex = SquareNotation.toBoardIndex(to);
         char movingPiece = board[sourceIndex];
         char capturedPiece = board[targetIndex];
         boolean whiteTurn = isWhiteTurn();
@@ -174,19 +174,6 @@ public final class ChessGame {
 
     private boolean isWhiteTurn() {
         return moves.size() % 2 == 0;
-    }
-
-    private static int squareIndex(String square) {
-        if (square == null || !square.matches("(?i)[a-h][1-8]")) {
-            throw new IllegalArgumentException("Casilla inválida: use a1-h8.");
-        }
-        int file = Character.toLowerCase(square.charAt(0)) - 'a';
-        int rank = Character.digit(square.charAt(1), 10);
-        return (8 - rank) * 8 + file;
-    }
-
-    private static String squareName(int index) {
-        return ""+(char)('a'+index%8)+(8-index/8);
     }
 
     public void replay(String move) {
