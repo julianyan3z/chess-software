@@ -237,14 +237,14 @@ public final class ChessGame {
         return null;
     }
 
+    /** The player who must move is the one who was checkmated or ran out of time. */
     public String winner() {
-        if ("CHECKMATE".equals(finishReason)) {
-            return isWhiteTurn() ? blackPlayer : whitePlayer;
+        String currentFinishReason = finishReason();
+        boolean hasWinner = "CHECKMATE".equals(currentFinishReason) || "TIMEOUT".equals(currentFinishReason);
+        if (!hasWinner) {
+            return null;
         }
-        if ("TIMEOUT".equals(finishReason)) {
-            return isWhiteTurn() ? blackPlayer : whitePlayer;
-        }
-        return null;
+        return isWhiteTurn() ? blackPlayer : whitePlayer;
     }
 
     public String finishMessage() {
