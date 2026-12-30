@@ -102,7 +102,7 @@ El modo contra bot permite practicar sin una segunda persona. El bot elige una j
 
 Desde `frontend/`, ejecuta `npm test`. Estas pruebas usan un adaptador falso para comprobar las acciones de `ChessService` sin iniciar el backend.
 
-La ejecución realizada para esta entrega terminó correctamente: 3 pruebas aprobadas y 0 fallidas.
+La ejecución realizada para esta entrega terminó correctamente: 4 pruebas aprobadas y 0 fallidas.
 
 Para la comprobación manual, levanta Docker con el comando de arriba y sigue este flujo:
 

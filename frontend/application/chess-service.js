@@ -24,9 +24,12 @@ export class ChessService {
     return this.port.getRoom(code);
   }
 
-  async joinRoom(code) {
-    const room = await this.port.getRoom(code);
-    return room.black ? room : this.port.joinRoom(code);
+  /** Opens a room, taking the free seat only when the player is not its creator. */
+  async joinRoom(roomCode, playerNickname) {
+    const room = await this.port.getRoom(roomCode);
+    const hasTwoPlayers = Boolean(room.black);
+    const isRoomCreator = room.white.toLowerCase() === playerNickname.toLowerCase();
+    return hasTwoPlayers || isRoomCreator ? room : this.port.joinRoom(roomCode);
   }
 
   listRooms() {

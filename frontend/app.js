@@ -58,7 +58,7 @@ $('room-code').addEventListener('keydown',event=>{if(event.key==='Enter')joinRoo
 async function joinRoom(){
   const code=$('room-code').value.trim().toUpperCase(); if(!code){showMessage('lobby-message','Escribe el código de la sala.');return;}
   setBusy(true);
-  try { const room=await chessService.joinRoom(code); showRoom(room); }
+  try { const room=await chessService.joinRoom(code,state.player.nickname); showRoom(room); }
   catch(error){showMessage('lobby-message',error.message);}
   finally{setBusy(false);}
 }
