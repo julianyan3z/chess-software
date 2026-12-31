@@ -74,7 +74,9 @@ export class LobbyScreen {
   async refreshRooms() {
     if (!this.screenNavigator.isShowing('lobby')) return;
     try {
-      this.roomListView.render(await this.chessService.listRooms());
+      const rooms = await this.chessService.listRooms();
+      if (!this.screenNavigator.isShowing('lobby')) return;
+      this.roomListView.render(rooms, this.playerSession.player.nickname);
     } catch (error) {
       if (isSessionError(error)) this.onSessionExpired();
       else showMessage(this.messageElement, error.message);
