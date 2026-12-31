@@ -16,17 +16,19 @@ class AccountUseCasesTest {
     private static final String USERNAME = "player_one";
     private static final String PASSWORD = "example-password";
 
-    private final InMemoryIdentityRepository identityRepository = new InMemoryIdentityRepository();
+    private final InMemoryUserAccountRepository userAccountRepository = new InMemoryUserAccountRepository();
+    private final InMemoryPlayerSessionRepository playerSessionRepository = new InMemoryPlayerSessionRepository();
+    private final InMemoryPlayerProfileRepository playerProfileRepository = new InMemoryPlayerProfileRepository();
     private final PasswordHasher passwordHasher = new ReversingPasswordHasher();
     private final SessionTokenGenerator sessionTokenGenerator = new SequentialSessionTokenGenerator();
     private final PlayerSessionCreator playerSessionCreator =
-            new PlayerSessionCreator(identityRepository, sessionTokenGenerator);
+            new PlayerSessionCreator(playerSessionRepository, sessionTokenGenerator);
     private final RegisterPlayerService registerPlayerService = new RegisterPlayerService(
-            identityRepository, identityRepository, passwordHasher, playerSessionCreator);
+            userAccountRepository, playerProfileRepository, passwordHasher, playerSessionCreator);
     private final LoginPlayerService loginPlayerService = new LoginPlayerService(
-            identityRepository, identityRepository, passwordHasher, playerSessionCreator);
+            userAccountRepository, playerProfileRepository, passwordHasher, playerSessionCreator);
     private final AuthenticatePlayerService authenticatePlayerService = new AuthenticatePlayerService(
-            identityRepository, identityRepository, sessionTokenGenerator);
+            playerSessionRepository, userAccountRepository, playerProfileRepository, sessionTokenGenerator);
 
     @Test
     void registeredPlayerIsAuthenticatedWithTheReceivedToken() throws IOException {
@@ -76,7 +78,7 @@ class AccountUseCasesTest {
     void rejectsMissingUnknownAndExpiredTokens() throws IOException {
         LoginSession loginSession = registerPlayerService.registerPlayer(USERNAME, PASSWORD);
         String expiredToken = "expired-token";
-        identityRepository.saveSession(sessionTokenGenerator.hashSessionToken(expiredToken),
+        playerSessionRepository.saveSession(sessionTokenGenerator.hashSessionToken(expiredToken),
                 loginSession.player().userId(), Instant.now().minusSeconds(1));
 
         assertThrows(IllegalArgumentException.class, () -> authenticatePlayerService.authenticatePlayer(null));

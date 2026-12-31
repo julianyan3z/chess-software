@@ -3,8 +3,11 @@ package software.ulpgc.chess;
 import software.ulpgc.chess.architecture.ports.in.AccountUseCases;
 import software.ulpgc.chess.architecture.ports.in.RoomUseCases;
 import software.ulpgc.chess.architecture.ports.out.PasswordHasher;
+import software.ulpgc.chess.architecture.ports.out.PlayerProfileRepository;
+import software.ulpgc.chess.architecture.ports.out.PlayerSessionRepository;
 import software.ulpgc.chess.architecture.ports.out.RoomRepository;
 import software.ulpgc.chess.architecture.ports.out.SessionTokenGenerator;
+import software.ulpgc.chess.architecture.ports.out.UserAccountRepository;
 import software.ulpgc.chess.architecture.usecases.account.AuthenticatePlayerService;
 import software.ulpgc.chess.architecture.usecases.account.LoginPlayerService;
 import software.ulpgc.chess.architecture.usecases.account.PlayerSessionCreator;
@@ -23,12 +26,14 @@ import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.HealthCo
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.HttpController;
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.MatchController;
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.RoomController;
-import software.ulpgc.chess.infrastructure.adapters.out.SqliteIdentityRepository;
-import software.ulpgc.chess.infrastructure.adapters.out.SqliteRoomRepository;
 import software.ulpgc.chess.infrastructure.adapters.out.security.Pbkdf2PasswordHasher;
 import software.ulpgc.chess.infrastructure.adapters.out.security.SecureRandomSessionTokenGenerator;
+import software.ulpgc.chess.infrastructure.adapters.out.sqlite.SqliteConnectionFactory;
+import software.ulpgc.chess.infrastructure.adapters.out.sqlite.SqlitePlayerProfileRepository;
+import software.ulpgc.chess.infrastructure.adapters.out.sqlite.SqlitePlayerSessionRepository;
+import software.ulpgc.chess.infrastructure.adapters.out.sqlite.SqliteRoomRepository;
+import software.ulpgc.chess.infrastructure.adapters.out.sqlite.SqliteUserAccountRepository;
 import software.ulpgc.chess.infrastructure.adapters.out.timing.FixedBotThinkingDelay;
-import software.ulpgc.chess.infrastructure.dialect.SqliteDialect;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -46,11 +51,10 @@ public final class MatchServiceMain {
         Path authDatabaseFile = Path.of(readSetting("CHESS_AUTH_DB_PATH", "data/auth.db"));
         Path playerDatabaseFile = Path.of(readSetting("CHESS_PLAYER_DB_PATH", "data/player.db"));
 
-        SqliteDialect sqliteDialect = new SqliteDialect();
         AccountUseCases accountUseCases = createAccountUseCases(
-                new SqliteIdentityRepository(authDatabaseFile, playerDatabaseFile, sqliteDialect));
+                new SqliteConnectionFactory(authDatabaseFile), new SqliteConnectionFactory(playerDatabaseFile));
         RoomUseCases roomUseCases = createRoomUseCases(
-                new SqliteRoomRepository(matchDatabaseFile, sqliteDialect));
+                new SqliteRoomRepository(new SqliteConnectionFactory(matchDatabaseFile)));
 
         ChessHttpServer chessHttpServer = new ChessHttpServer(port,
                 createControllers(roomUseCases, accountUseCases));
@@ -71,17 +75,22 @@ public final class MatchServiceMain {
                 new MatchController(roomUseCases, requestPlayerAuthenticator));
     }
 
-    private static AccountUseCases createAccountUseCases(SqliteIdentityRepository identityRepository) {
+    private static AccountUseCases createAccountUseCases(SqliteConnectionFactory authDatabase,
+                                                         SqliteConnectionFactory playerDatabase) throws IOException {
+        UserAccountRepository userAccountRepository = new SqliteUserAccountRepository(authDatabase);
+        PlayerSessionRepository playerSessionRepository = new SqlitePlayerSessionRepository(authDatabase);
+        PlayerProfileRepository playerProfileRepository = new SqlitePlayerProfileRepository(playerDatabase);
         PasswordHasher passwordHasher = new Pbkdf2PasswordHasher();
         SessionTokenGenerator sessionTokenGenerator = new SecureRandomSessionTokenGenerator();
         PlayerSessionCreator playerSessionCreator =
-                new PlayerSessionCreator(identityRepository, sessionTokenGenerator);
+                new PlayerSessionCreator(playerSessionRepository, sessionTokenGenerator);
         return new AccountUseCases(
                 new RegisterPlayerService(
-                        identityRepository, identityRepository, passwordHasher, playerSessionCreator),
+                        userAccountRepository, playerProfileRepository, passwordHasher, playerSessionCreator),
                 new LoginPlayerService(
-                        identityRepository, identityRepository, passwordHasher, playerSessionCreator),
-                new AuthenticatePlayerService(identityRepository, identityRepository, sessionTokenGenerator));
+                        userAccountRepository, playerProfileRepository, passwordHasher, playerSessionCreator),
+                new AuthenticatePlayerService(playerSessionRepository, userAccountRepository,
+                        playerProfileRepository, sessionTokenGenerator));
     }
 
     private static RoomUseCases createRoomUseCases(RoomRepository roomRepository) {

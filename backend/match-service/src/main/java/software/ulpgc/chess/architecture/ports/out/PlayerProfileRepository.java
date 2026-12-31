@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 /** Stores player names and match statistics separately from passwords. */
-public interface PlayerRepository {
+public interface PlayerProfileRepository {
     void createProfile(String userId, String nickname) throws IOException;
 
     Optional<PlayerProfile> findByUserId(String userId) throws IOException;

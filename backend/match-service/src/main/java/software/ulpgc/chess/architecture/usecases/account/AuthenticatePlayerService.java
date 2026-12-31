@@ -4,23 +4,28 @@ import software.ulpgc.chess.architecture.model.AuthenticatedPlayer;
 import software.ulpgc.chess.architecture.model.PlayerProfile;
 import software.ulpgc.chess.architecture.model.UserAccount;
 import software.ulpgc.chess.architecture.ports.in.AuthenticatePlayerUseCase;
-import software.ulpgc.chess.architecture.ports.out.AuthRepository;
-import software.ulpgc.chess.architecture.ports.out.PlayerRepository;
+import software.ulpgc.chess.architecture.ports.out.PlayerProfileRepository;
+import software.ulpgc.chess.architecture.ports.out.PlayerSessionRepository;
 import software.ulpgc.chess.architecture.ports.out.SessionTokenGenerator;
+import software.ulpgc.chess.architecture.ports.out.UserAccountRepository;
 
 import java.io.IOException;
 import java.time.Instant;
 
 /** Resolves the player identity behind a session token. */
 public final class AuthenticatePlayerService implements AuthenticatePlayerUseCase {
-    private final AuthRepository authRepository;
-    private final PlayerRepository playerRepository;
+    private final PlayerSessionRepository playerSessionRepository;
+    private final UserAccountRepository userAccountRepository;
+    private final PlayerProfileRepository playerProfileRepository;
     private final SessionTokenGenerator sessionTokenGenerator;
 
-    public AuthenticatePlayerService(AuthRepository authRepository, PlayerRepository playerRepository,
+    public AuthenticatePlayerService(PlayerSessionRepository playerSessionRepository,
+                                     UserAccountRepository userAccountRepository,
+                                     PlayerProfileRepository playerProfileRepository,
                                      SessionTokenGenerator sessionTokenGenerator) {
-        this.authRepository = authRepository;
-        this.playerRepository = playerRepository;
+        this.playerSessionRepository = playerSessionRepository;
+        this.userAccountRepository = userAccountRepository;
+        this.playerProfileRepository = playerProfileRepository;
         this.sessionTokenGenerator = sessionTokenGenerator;
     }
 
@@ -30,16 +35,16 @@ public final class AuthenticatePlayerService implements AuthenticatePlayerUseCas
             throw new IllegalArgumentException("Inicia sesión para continuar.");
         }
         String userId = findUserIdOfSession(sessionToken);
-        UserAccount userAccount = authRepository.findUserById(userId)
+        UserAccount userAccount = userAccountRepository.findByUserId(userId)
                 .orElseThrow(AuthenticatePlayerService::createMissingAccountException);
-        PlayerProfile playerProfile = playerRepository.findByUserId(userId)
+        PlayerProfile playerProfile = playerProfileRepository.findByUserId(userId)
                 .orElseThrow(AuthenticatePlayerService::createMissingAccountException);
         return new AuthenticatedPlayer(userId, userAccount.username(), playerProfile.nickname());
     }
 
     private String findUserIdOfSession(String sessionToken) throws IOException {
         String sessionTokenHash = sessionTokenGenerator.hashSessionToken(sessionToken);
-        return authRepository.findUserIdBySession(sessionTokenHash, Instant.now())
+        return playerSessionRepository.findUserIdOfActiveSession(sessionTokenHash, Instant.now())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "La sesión ha caducado. Vuelve a iniciar sesión."));
     }
