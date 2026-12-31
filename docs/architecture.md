@@ -18,25 +18,30 @@ El módulo `backend/game` contiene las reglas y el estado del juego. `backend/ma
 
 ```mermaid
 flowchart LR
-    Http[HTTP] --> HttpAdapter[ChessHttpServer]
+    Http[HTTP] --> HttpServer[ChessHttpServer]
+    HttpServer --> HttpAdapter[Controllers: AccountController, RoomController, MatchController]
     HttpAdapter --> RoomInput[RoomUseCases input port]
     HttpAdapter --> AccountInput[AccountUseCases input port]
     RoomUseCase[Room use cases: CreateRoomService, JoinRoomService, PlayMoveService...] -.implements.-> RoomInput
     AccountUseCase[Account use cases: RegisterPlayerService, LoginPlayerService...] -.implements.-> AccountInput
     RoomUseCase --> Domain[ChessGame]
     RoomUseCase --> RoomPort[RoomRepository port]
-    AccountUseCase --> AuthPort[AuthRepository port]
-    AccountUseCase --> PlayerPort[PlayerRepository port]
+    AccountUseCase --> AccountPort[UserAccountRepository port]
+    AccountUseCase --> SessionPort[PlayerSessionRepository port]
+    AccountUseCase --> ProfilePort[PlayerProfileRepository port]
     AccountUseCase --> SecurityPorts[PasswordHasher and SessionTokenGenerator ports]
     SecurityPorts -.implementado por.-> SecurityAdapters[Pbkdf2PasswordHasher and SecureRandomSessionTokenGenerator]
     RoomPort -.implementado por.-> RoomSqlite[SqliteRoomRepository]
-    AuthPort -.implementado por.-> IdentitySqlite[SqliteIdentityRepository]
-    PlayerPort -.implementado por.-> IdentitySqlite
+    AccountPort -.implementado por.-> AccountSqlite[SqliteUserAccountRepository]
+    SessionPort -.implementado por.-> SessionSqlite[SqlitePlayerSessionRepository]
+    ProfilePort -.implementado por.-> ProfileSqlite[SqlitePlayerProfileRepository]
     RoomSqlite --> Database[(SQLite)]
-    IdentitySqlite --> Database
+    AccountSqlite --> Database
+    SessionSqlite --> Database
+    ProfileSqlite --> Database
 ```
 
-`ChessHttpServer` traduce HTTP a llamadas de los puertos de entrada `RoomUseCases` y `AccountUseCases`. Cada acción tiene su propio contrato y su propia clase: por ejemplo, `CreateRoomService` implementa `CreateRoomUseCase`. Estas clases contienen la lógica de aplicación y usan interfaces de salida. Los adaptadores SQLite implementan las interfaces de persistencia; el dominio de ajedrez no depende de Javalin ni de JDBC.
+`ChessHttpServer` arranca el servidor y los controladores traducen HTTP a llamadas de los puertos de entrada `RoomUseCases` y `AccountUseCases`. Cada acción tiene su propio contrato y su propia clase: por ejemplo, `CreateRoomService` implementa `CreateRoomUseCase`. Estas clases contienen la lógica de aplicación y usan interfaces de salida. Los adaptadores SQLite implementan las interfaces de persistencia; el dominio de ajedrez no depende de Javalin ni de JDBC.
 
 ## Arquitectura ligera del frontend
 

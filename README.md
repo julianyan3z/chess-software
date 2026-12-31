@@ -69,7 +69,7 @@ docs/architecture.md            esquema de componentes
 scripts/open-web.ps1            abre la aplicación en el navegador
 ```
 
-`SqliteDialect` centraliza las sentencias y la creación de tablas específicas de SQLite. Los repositorios JDBC las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` monta esas dependencias y actualiza la interfaz.
+Las clases `...SqlStatements` guardan las sentencias SQL de cada tabla y los repositorios SQLite las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` monta esas dependencias y actualiza la interfaz.
 
 ### Componentes del backend
 
@@ -81,10 +81,13 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 - `backend/match-service/.../usecases/room`: una clase por acción de sala (`CreateRoomService`, `JoinRoomService`, `PlayMoveService`, `FindRoomByCodeService`, `FindMatchByIdService` y `ListRoomsService`). `BotTurnPlayer` juega el turno del bot.
 - `backend/match-service/.../usecases/account`: una clase por acción de cuenta (`RegisterPlayerService`, `LoginPlayerService` y `AuthenticatePlayerService`).
 - `backend/match-service/.../ports/in`: un contrato por acción, como `CreateRoomUseCase`. `RoomUseCases` y `AccountUseCases` los agrupan para el adaptador HTTP.
-- `backend/match-service/.../ports/out`: contratos de persistencia (`RoomRepository`, `AuthRepository`, `PlayerRepository`), de seguridad (`PasswordHasher`, `SessionTokenGenerator`) y de espera del bot (`BotThinkingDelay`).
-- `backend/match-service/.../adapters/in/http/ChessHttpServer`: rutas HTTP y conversión de peticiones/respuestas.
-- `backend/match-service/.../adapters/out`: implementación de los puertos con SQLite, PBKDF2 (`security`) y una pausa fija para el bot (`timing`).
+- `backend/match-service/.../ports/out`: contratos de persistencia (`RoomRepository`, `UserAccountRepository`, `PlayerSessionRepository`, `PlayerProfileRepository`), de seguridad (`PasswordHasher`, `SessionTokenGenerator`) y de espera del bot (`BotThinkingDelay`).
+- `backend/match-service/.../adapters/in/http`: `ChessHttpServer` arranca Javalin, `RequestPlayerAuthenticator` identifica al jugador y `HttpErrorHandler` convierte las excepciones en respuestas de error.
+- `backend/match-service/.../adapters/in/http/controllers`: un controlador por grupo de rutas (`AccountController`, `RoomController`, `MatchController` y `HealthController`).
+- `backend/match-service/.../adapters/in/http/json`: lectura de las peticiones y conversión de jugadores y partidas a JSON.
+- `backend/match-service/.../adapters/out`: implementación de los puertos con un repositorio SQLite por tabla (`sqlite`), PBKDF2 (`security`) y una pausa fija para el bot (`timing`).
 - `SqliteRoomMapper`: convierte las filas SQLite de una sala al modelo `StoredRoom` y prepara sus parámetros de persistencia.
+- `backend/match-service/.../configuration`: lee la configuración (`ServerConfiguration`) y conecta los casos de uso con sus adaptadores.
 
 ### Componentes del frontend
 
@@ -104,7 +107,7 @@ El modo contra bot permite practicar sin una segunda persona. El bot elige una j
 
 ## Comprobaciones
 
-Desde la raíz, ejecuta `mvn test` para comprobar con JUnit las reglas, el resultado de la partida, el bot y los casos de uso. Los tests de los casos de uso sustituyen SQLite por repositorios en memoria (`InMemoryRoomRepository` e `InMemoryIdentityRepository`) sin cambiar ninguna clase de la aplicación.
+Desde la raíz, ejecuta `mvn test` para comprobar con JUnit las reglas, el resultado de la partida, el bot y los casos de uso. Los tests de los casos de uso sustituyen SQLite por repositorios en memoria (como `InMemoryRoomRepository` e `InMemoryUserAccountRepository`) sin cambiar ninguna clase de la aplicación.
 
 Desde `frontend/`, ejecuta `npm test`. Estas pruebas usan un adaptador falso para comprobar las acciones de `ChessService` sin iniciar el backend.
 
