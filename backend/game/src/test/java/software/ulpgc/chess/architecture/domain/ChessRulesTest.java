@@ -77,6 +77,14 @@ class ChessRulesTest {
     }
 
     @Test
+    void pieceCannotStayInPlace() {
+        placePiece('Q', "d4");
+        int queenIndex = SquareNotation.toBoardIndex("d4");
+
+        assertFalse(rules.allowsMove('Q', queenIndex, queenIndex, 'Q', true));
+    }
+
+    @Test
     void pinnedPieceCannotExposeItsKing() {
         placePiece('K', "e1");
         placePiece('N', "e2");

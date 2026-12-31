@@ -1,7 +1,7 @@
 package software.ulpgc.chess.architecture.domain.movement;
 
 /** Moves any distance along a diagonal. */
-public final class BishopMovementRule implements PieceMovementRule {
+final class BishopMovementRule implements PieceMovementRule {
     private final ClearPathChecker clearPathChecker = new ClearPathChecker();
 
     @Override

@@ -1,7 +1,7 @@
 package software.ulpgc.chess.architecture.domain.movement;
 
 /** Moves any distance in a straight line or along a diagonal. */
-public final class QueenMovementRule implements PieceMovementRule {
+final class QueenMovementRule implements PieceMovementRule {
     private final ClearPathChecker clearPathChecker = new ClearPathChecker();
 
     @Override

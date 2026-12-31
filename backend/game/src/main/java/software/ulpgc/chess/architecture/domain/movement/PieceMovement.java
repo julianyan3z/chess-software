@@ -4,6 +4,10 @@ package software.ulpgc.chess.architecture.domain.movement;
 public record PieceMovement(int sourceIndex, int targetIndex) {
     private static final int SQUARES_PER_SIDE = 8;
 
+    public boolean staysInPlace() {
+        return sourceIndex == targetIndex;
+    }
+
     int sourceRow() {
         return sourceIndex / SQUARES_PER_SIDE;
     }
