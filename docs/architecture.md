@@ -21,12 +21,14 @@ flowchart LR
     Http[HTTP] --> HttpAdapter[ChessHttpServer]
     HttpAdapter --> RoomInput[RoomUseCases input port]
     HttpAdapter --> AccountInput[AccountUseCases input port]
-    RoomUseCase[RoomService] -.implements.-> RoomInput
-    AccountUseCase[AccountService] -.implements.-> AccountInput
+    RoomUseCase[Room use cases: CreateRoomService, JoinRoomService, PlayMoveService...] -.implements.-> RoomInput
+    AccountUseCase[Account use cases: RegisterPlayerService, LoginPlayerService...] -.implements.-> AccountInput
     RoomUseCase --> Domain[ChessGame]
     RoomUseCase --> RoomPort[RoomRepository port]
     AccountUseCase --> AuthPort[AuthRepository port]
     AccountUseCase --> PlayerPort[PlayerRepository port]
+    AccountUseCase --> SecurityPorts[PasswordHasher and SessionTokenGenerator ports]
+    SecurityPorts -.implementado por.-> SecurityAdapters[Pbkdf2PasswordHasher and SecureRandomSessionTokenGenerator]
     RoomPort -.implementado por.-> RoomSqlite[SqliteRoomRepository]
     AuthPort -.implementado por.-> IdentitySqlite[SqliteIdentityRepository]
     PlayerPort -.implementado por.-> IdentitySqlite
@@ -34,7 +36,7 @@ flowchart LR
     IdentitySqlite --> Database
 ```
 
-`ChessHttpServer` traduce HTTP a llamadas de los puertos de entrada `RoomUseCases` y `AccountUseCases`. `RoomService` y `AccountService` implementan esos contratos, contienen la lógica de aplicación y usan interfaces de salida. Los adaptadores SQLite implementan las interfaces de persistencia; el dominio de ajedrez no depende de Javalin ni de JDBC.
+`ChessHttpServer` traduce HTTP a llamadas de los puertos de entrada `RoomUseCases` y `AccountUseCases`. Cada acción tiene su propio contrato y su propia clase: por ejemplo, `CreateRoomService` implementa `CreateRoomUseCase`. Estas clases contienen la lógica de aplicación y usan interfaces de salida. Los adaptadores SQLite implementan las interfaces de persistencia; el dominio de ajedrez no depende de Javalin ni de JDBC.
 
 ## Arquitectura ligera del frontend
 
