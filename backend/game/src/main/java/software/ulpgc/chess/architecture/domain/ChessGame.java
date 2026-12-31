@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 /** Holds the board, players, move history, and rules for one chess game. */
 public final class ChessGame {
@@ -17,6 +18,7 @@ public final class ChessGame {
     private final ChessGameClock clock;
     private final char[] board = new char[64];
     private final ChessRules rules = new ChessRules(board);
+    private final PawnPromotionRule promotionRule = new PawnPromotionRule();
     private final ChessBotMoveSelector botMoveSelector = new ChessBotMoveSelector(board, rules);
     private final List<String> moves = new ArrayList<>();
     private boolean finished;
@@ -76,7 +78,16 @@ public final class ChessGame {
                 move(blackPlayer, selectedMove.sourceSquareName(), selectedMove.targetSquareName()));
     }
 
+    /** Plays a move and promotes the pawn to a queen when it reaches the last rank. */
     public void move(String playerName, String from, String to) {
+        move(playerName, from, to, PromotionPiece.QUEEN);
+    }
+
+    public void move(String playerName, String from, String to, PromotionPiece promotionPiece) {
+        playMove(playerName, from, to, Optional.of(promotionPiece));
+    }
+
+    private void playMove(String playerName, String from, String to, Optional<PromotionPiece> chosenPiece) {
         if (finished) {
             throw new IllegalStateException("La partida ya terminó.");
         }
@@ -107,9 +118,11 @@ public final class ChessGame {
             }
         }
 
-        board[targetIndex] = movingPiece;
+        Optional<PromotionPiece> promotionPiece = chosenPiece
+                .filter(piece -> promotionRule.requiresPromotion(movingPiece, targetIndex));
+        board[targetIndex] = promotionPiece.map(piece -> piece.boardLetter(whiteTurn)).orElse(movingPiece);
         board[sourceIndex] = 0;
-        moves.add(from.toLowerCase() + to.toLowerCase());
+        moves.add(new MoveNotation(from, to, promotionPiece).write());
         updateGameResult();
     }
 
@@ -166,10 +179,14 @@ public final class ChessGame {
         return moves.size() % 2 == 0;
     }
 
-    public void replay(String move) {
-        replaying=true;
-        try { move(currentPlayer(), move.substring(0, 2), move.substring(2, 4)); }
-        finally { replaying=false; }
+    public void replay(String savedMove) {
+        MoveNotation move = MoveNotation.parse(savedMove);
+        replaying = true;
+        try {
+            playMove(currentPlayer(), move.sourceSquareName(), move.targetSquareName(), move.promotionPiece());
+        } finally {
+            replaying = false;
+        }
     }
 
     public String[] board() {

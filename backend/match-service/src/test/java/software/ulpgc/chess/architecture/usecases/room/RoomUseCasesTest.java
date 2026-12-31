@@ -2,6 +2,7 @@ package software.ulpgc.chess.architecture.usecases.room;
 
 import org.junit.jupiter.api.Test;
 import software.ulpgc.chess.architecture.domain.ChessGame;
+import software.ulpgc.chess.architecture.domain.PromotionPiece;
 
 import java.io.IOException;
 import java.util.List;
@@ -39,8 +40,8 @@ class RoomUseCasesTest {
     void twoPlayersJoinTheSameRoomAndRegisterMoves() throws IOException {
         String roomCode = createRoomService.createRoom(CREATOR, FIVE_MINUTES, false).code();
         joinRoomService.joinRoom(roomCode.toLowerCase(), OPPONENT);
-        playMoveService.playMove(roomCode, CREATOR, "e2", "e4");
-        playMoveService.playMove(roomCode, OPPONENT, "e7", "e5");
+        playMoveService.playMove(roomCode, CREATOR, "e2", "e4", PromotionPiece.QUEEN);
+        playMoveService.playMove(roomCode, OPPONENT, "e7", "e5", PromotionPiece.QUEEN);
 
         ChessGame game = findRoomByCodeService.findRoomByCode(roomCode);
 
@@ -53,7 +54,7 @@ class RoomUseCasesTest {
     void botAnswersEveryPlayerMove() throws IOException {
         String roomCode = createRoomService.createRoom(CREATOR, FIVE_MINUTES, true).code();
 
-        ChessGame game = playMoveService.playMove(roomCode, CREATOR, "e2", "e4");
+        ChessGame game = playMoveService.playMove(roomCode, CREATOR, "e2", "e4", PromotionPiece.QUEEN);
 
         assertEquals(2, game.moves().size());
         assertEquals(1, botDelayCount);
@@ -65,7 +66,7 @@ class RoomUseCasesTest {
         joinRoomService.joinRoom(roomCode, OPPONENT);
 
         assertThrows(IllegalArgumentException.class,
-                () -> playMoveService.playMove(roomCode, CREATOR, "e2", "e5"));
+                () -> playMoveService.playMove(roomCode, CREATOR, "e2", "e5", PromotionPiece.QUEEN));
         assertEquals(List.of(), findRoomByCodeService.findRoomByCode(roomCode).moves());
     }
 

@@ -4,6 +4,7 @@ import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import software.ulpgc.chess.architecture.domain.ChessGame;
+import software.ulpgc.chess.architecture.domain.PromotionPiece;
 import software.ulpgc.chess.architecture.model.AuthenticatedPlayer;
 import software.ulpgc.chess.architecture.ports.in.RoomUseCases;
 import software.ulpgc.chess.infrastructure.adapters.in.http.RequestPlayerAuthenticator;
@@ -68,7 +69,8 @@ public final class RoomController implements HttpController {
         JsonRequestReader requestReader = new JsonRequestReader(requestContext.body());
         writeGame(requestContext, HttpStatus.OK, roomUseCases.playMove().playMove(
                 requestContext.pathParam(ROOM_CODE_PARAMETER), movingPlayer.nickname(),
-                requestReader.readText("from"), requestReader.readText("to")));
+                requestReader.readText("from"), requestReader.readText("to"),
+                PromotionPiece.fromLetterOrQueen(requestReader.readText("promotion"))));
     }
 
     private void writeGame(Context requestContext, HttpStatus responseStatus, ChessGame game) {
