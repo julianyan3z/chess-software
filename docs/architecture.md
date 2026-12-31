@@ -47,8 +47,13 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Browser[Eventos del navegador] --> UI[app.js]
+    Browser[Eventos del navegador] --> UI[Pantallas: AuthenticationScreen, LobbyScreen, GameScreen]
+    UI --> Views[Vistas: tablero, relojes, movimientos, salas]
+    UI --> Domain[Dominio: reglas, PieceSelection, ChessClock]
     UI --> Application[ChessService]
+    UI --> Session[PlayerSession]
+    Session --> StoragePort[SessionTokenStoragePort]
+    StoragePort -.implementado por.-> Storage[BrowserSessionTokenStorage]
     Application --> Port[ChessServicePort]
     Port -.implementado por.-> Adapter[HttpChessService]
     Adapter --> HttpApi[http-api.js]
@@ -56,4 +61,4 @@ flowchart LR
     Fake[Adaptador falso de pruebas] -.implementa.-> Port
 ```
 
-La interfaz compone el servicio con el adaptador HTTP en `app.js`. Las pruebas inyectan un adaptador falso en `ChessService`; el caso de uso se ejecuta sin navegador ni backend.
+`app.js` compone el servicio con el adaptador HTTP e inicia `ChessRoomsInterface`, que conecta las pantallas. El dominio del frontend no usa el navegador y solo marca los destinos posibles; el backend decide si la jugada es válida. Las pruebas inyectan un adaptador falso en `ChessService`; el caso de uso se ejecuta sin navegador ni backend.

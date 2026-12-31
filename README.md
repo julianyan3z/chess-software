@@ -60,16 +60,18 @@ backend/
     nginx/default.conf          reparto de peticiones entre réplicas
     kong/kong.yml                rutas y límite de solicitudes del API Gateway
 frontend/
-  application/                  acciones que usa la interfaz
-  ports/                        contrato entre aplicación y servidor
-  adapters/                     transporte HTTP y adaptación a rutas
-  app.js                        interfaz y composición de dependencias
-  test/                         dobles de prueba para casos de uso
+  domain/                       reglas, selección de piezas y reloj
+  application/                  acciones que usa la interfaz y sesión del jugador
+  ports/                        contratos con el servidor y el almacenamiento
+  adapters/                     transporte HTTP y almacenamiento del navegador
+  ui/                           pantallas y vistas
+  app.js                        composición de dependencias
+  test/                         pruebas de dominio, aplicación y vistas
 docs/architecture.md            esquema de componentes
 scripts/open-web.ps1            abre la aplicación en el navegador
 ```
 
-Las clases `...SqlStatements` guardan las sentencias SQL de cada tabla y los repositorios SQLite las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` monta esas dependencias y actualiza la interfaz.
+Las clases `...SqlStatements` guardan las sentencias SQL de cada tabla y los repositorios SQLite las ejecutan; los casos de uso del backend dependen de puertos y no contienen SQL. En el frontend, `ChessService` contiene las acciones de la aplicación, `ChessServicePort` define sus operaciones y `HttpChessService` las conecta con el adaptador HTTP. `app.js` solo monta esas dependencias e inicia la interfaz.
 
 ### Componentes del backend
 
@@ -91,11 +93,15 @@ Las clases `...SqlStatements` guardan las sentencias SQL de cada tabla y los rep
 
 ### Componentes del frontend
 
-- `frontend/app.js`: eventos del navegador, presentación del tablero y composición de dependencias.
-- `frontend/application/ChessService`: acciones que necesita la interfaz.
-- `frontend/ports/ChessServicePort`: contrato que permite sustituir la comunicación.
+- `frontend/app.js`: crea las dependencias e inicia la interfaz.
+- `frontend/domain`: movimientos de cada pieza, destinos legales (`findLegalTargets`), selección (`PieceSelection`) y cuenta atrás (`ChessClock`). Solo sirve de ayuda visual: el backend valida siempre la jugada.
+- `frontend/application`: acciones que necesita la interfaz (`ChessService`) y jugador conectado (`PlayerSession`).
+- `frontend/ports`: contratos que permiten sustituir la comunicación (`ChessServicePort`) y el almacenamiento del token (`SessionTokenStoragePort`).
+- `frontend/ui/screens`: una clase por pantalla (`AuthenticationScreen`, `LobbyScreen` y `GameScreen`), que `ChessRoomsInterface` conecta entre sí.
+- `frontend/ui`: vistas del tablero, los relojes, los movimientos y la lista de salas.
+- `frontend/adapters/BrowserSessionTokenStorage`: guarda el token en el navegador.
 - `frontend/adapters/HttpChessService` y `http-api.js`: traducción del contrato a peticiones HTTP.
-- `frontend/test`: adaptador falso usado para probar los casos de uso sin servidor.
+- `frontend/test`: pruebas sin navegador ni servidor, con adaptadores falsos para los casos de uso.
 
 ### Modelo de datos
 
@@ -109,9 +115,9 @@ El modo contra bot permite practicar sin una segunda persona. El bot elige una j
 
 Desde la raíz, ejecuta `mvn test` para comprobar con JUnit las reglas, el resultado de la partida, el bot y los casos de uso. Los tests de los casos de uso sustituyen SQLite por repositorios en memoria (como `InMemoryRoomRepository` e `InMemoryUserAccountRepository`) sin cambiar ninguna clase de la aplicación.
 
-Desde `frontend/`, ejecuta `npm test`. Estas pruebas usan un adaptador falso para comprobar las acciones de `ChessService` sin iniciar el backend.
+Desde `frontend/`, ejecuta `npm test`. Estas pruebas comprueban las reglas, la selección de piezas, el reloj, los textos de estado, la sesión y las acciones de `ChessService` sin iniciar el backend.
 
-La ejecución realizada para esta entrega terminó correctamente: 4 pruebas aprobadas y 0 fallidas.
+La última ejecución terminó correctamente: 22 pruebas aprobadas y 0 fallidas.
 
 Para la comprobación manual, levanta Docker con el comando de arriba y sigue este flujo:
 
