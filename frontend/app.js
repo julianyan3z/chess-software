@@ -1,5 +1,7 @@
 import { ChessService } from './application/chess-service.js';
 import { HttpChessService } from './adapters/http-chess-service.js';
+import { toSquareIndex, toSquareName } from './domain/board-square.js';
+import { findLegalTargets } from './domain/legal-target-finder.js';
 
 const TOKEN_KEY = 'chess.rooms.session';
 const symbols = {P:'♙',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔'};
@@ -84,12 +86,12 @@ $('refresh-rooms').addEventListener('click',refreshRooms);
 function showRoom(room){
   const previousSelection=state.selected;
   state.room=room;
-  const selectedIndex=previousSelection?squareIndex(previousSelection):-1;
+  const selectedIndex=previousSelection?toSquareIndex(previousSelection):-1;
   const selectedPiece=selectedIndex>=0?room.board[selectedIndex]:'';
   const selectedPieceIsMine=selectedPiece&&(room.turn==='WHITE'?selectedPiece[0]==='w':selectedPiece[0]==='b');
   const selectionIsStillValid=previousSelection&&room.status==='ACTIVE'&&room.currentPlayer&&room.currentPlayer.toLowerCase()===state.player.nickname.toLowerCase()&&selectedPieceIsMine;
   state.selected=selectionIsStillValid?previousSelection:null;
-  state.targets=selectionIsStillValid?legalTargets(selectedIndex):new Set();
+  state.targets=selectionIsStillValid?findLegalTargets(state.room.board,selectedIndex):new Set();
   $('game-code').textContent=room.code;$('white-name').textContent=room.white;$('black-name').textContent=room.black||'Esperando rival';
   $('game-status').textContent=room.status==='WAITING'?'Esperando rival':room.finishReason==='CHECKMATE'?'Jaque mate':room.finishReason==='STALEMATE'?'Tablas':room.status==='FINISHED'?'Partida terminada':room.check?'Jaque':'En curso';
   state.whiteMs=room.whiteTimeMillis;state.blackMs=room.blackTimeMillis;state.lastClock=Date.now();
@@ -104,7 +106,7 @@ function renderBoard(){
   if(!state.room)return; const board=$('board');board.replaceChildren();
   state.room.board.forEach((piece,index)=>{
     const square=document.createElement('button');square.type='button';square.className=`square ${(Math.floor(index/8)+index%8)%2?'dark':'light'}`;
-    const name=squareName(index);
+    const name=toSquareName(index);
     if(name===state.selected)square.classList.add('selected');
     if(state.targets.has(name))square.classList.add(piece?'capture':'target');
     if(piece){const symbol=document.createElement('span');symbol.className=piece[0]==='w'?'piece-white':'piece-black';symbol.textContent=symbols[piece[1]]||'';square.append(symbol);}
@@ -115,10 +117,10 @@ function renderBoard(){
 function selectSquare(index){
   const room=state.room;
   if(!room||room.status!=='ACTIVE'||room.currentPlayer.toLowerCase()!==state.player.nickname.toLowerCase())return;
-  const name=squareName(index),piece=room.board[index],mine=piece&&(room.turn==='WHITE'?piece[0]==='w':piece[0]==='b');
-  if(!state.selected){if(!mine)return;state.selected=name;state.targets=legalTargets(index);renderBoard();return;}
+  const name=toSquareName(index),piece=room.board[index],mine=piece&&(room.turn==='WHITE'?piece[0]==='w':piece[0]==='b');
+  if(!state.selected){if(!mine)return;state.selected=name;state.targets=findLegalTargets(state.room.board,index);renderBoard();return;}
   if(name===state.selected){state.selected=null;state.targets.clear();renderBoard();return;}
-  if(mine){state.selected=name;state.targets=legalTargets(index);renderBoard();return;}
+  if(mine){state.selected=name;state.targets=findLegalTargets(state.room.board,index);renderBoard();return;}
   if(!state.targets.has(name))return;
   const from=state.selected;state.selected=null;state.targets.clear();renderBoard();submitMove(from,name);
 }
@@ -126,7 +128,7 @@ async function submitMove(from,to){
   const previousRoom=state.room;
   const botIsPlaying=previousRoom.botGame&&previousRoom.turn==='WHITE';
   if(botIsPlaying){
-    const board=previousRoom.board.slice(),fromIndex=squareIndex(from),toIndex=squareIndex(to);
+    const board=previousRoom.board.slice(),fromIndex=toSquareIndex(from),toIndex=toSquareIndex(to);
     board[toIndex]=board[fromIndex];board[fromIndex]='';
     state.room={...previousRoom,board,moves:[...previousRoom.moves,`${from}${to}`],turn:'BLACK',currentPlayer:previousRoom.black};
     state.busy=true;state.lastClock=Date.now();
@@ -141,59 +143,6 @@ async function submitMove(from,to){
   }
   finally{if(botIsPlaying)state.busy=false;}
 }
-
-function legalTargets(from){
-  const board=state.room.board,valid=new Set(),piece=board[from];
-  for(let to=0;to<64;to++)if(isLegal(board,from,to,piece)&&keepsKingSafe(board,from,to,piece))valid.add(squareName(to));
-  return valid;
-}
-function isLegal(board,from,to,piece){
-  if(from===to||!piece)return false;const target=board[to];
-  if(target==='wK'||target==='bK')return false;
-  if(target&&target[0]===piece[0])return false;
-  const fx=from%8,fy=Math.floor(from/8),tx=to%8,ty=Math.floor(to/8),dx=tx-fx,dy=ty-fy,occupied=!!target;
-  switch(piece[1]){
-    case'P':{const direction=piece[0]==='w'?-1:1,start=piece[0]==='w'?6:1;
-      if(dx===0&&!occupied&&dy===direction)return true;
-      if(dx===0&&!occupied&&fy===start&&dy===2*direction&&!board[(fy+direction)*8+fx])return true;
-      return Math.abs(dx)===1&&dy===direction&&occupied;}
-    case'N':return Math.abs(dx)*Math.abs(dy)===2;
-    case'K':return Math.max(Math.abs(dx),Math.abs(dy))===1;
-    case'R':if(dx!==0&&dy!==0)return false;break;
-    case'B':if(Math.abs(dx)!==Math.abs(dy))return false;break;
-    case'Q':if(dx!==0&&dy!==0&&Math.abs(dx)!==Math.abs(dy))return false;break;
-    default:return false;
-  }
-  const sx=Math.sign(dx),sy=Math.sign(dy);let x=fx+sx,y=fy+sy;
-  while(x!==tx||y!==ty){if(board[y*8+x])return false;x+=sx;y+=sy;}return true;
-}
-function keepsKingSafe(board,from,to,piece){
-  const next=board.slice();next[to]=piece;next[from]='';
-  const king=piece[0]==='w'?'wK':'bK',kingSquare=next.indexOf(king);
-  if(kingSquare<0)return false;
-  for(let fromIndex=0;fromIndex<64;fromIndex++){
-    const attacker=next[fromIndex];
-    if(!attacker||attacker[0]===piece[0])continue;
-    if(attacksSquare(next,fromIndex,kingSquare,attacker))return false;
-  }
-  return true;
-}
-function attacksSquare(board,from,to,piece){
-  const dx=to%8-from%8,dy=Math.floor(to/8)-Math.floor(from/8);
-  switch(piece[1]){
-    case'P':return Math.abs(dx)===1&&dy===(piece[0]==='w'?-1:1);
-    case'N':return Math.abs(dx)*Math.abs(dy)===2;
-    case'K':return Math.max(Math.abs(dx),Math.abs(dy))===1;
-    case'R':if(dx!==0&&dy!==0)return false;break;
-    case'B':if(Math.abs(dx)!==Math.abs(dy))return false;break;
-    case'Q':if(dx!==0&&dy!==0&&Math.abs(dx)!==Math.abs(dy))return false;break;
-    default:return false;
-  }
-  const sx=Math.sign(dx),sy=Math.sign(dy);let x=from%8+sx,y=Math.floor(from/8)+sy;
-  while(x!==to%8||y!==Math.floor(to/8)){if(board[y*8+x])return false;x+=sx;y+=sy;}return true;
-}
-function squareName(index){return String.fromCharCode(97+index%8)+(8-Math.floor(index/8));}
-function squareIndex(name){return (8-Number(name[1]))*8+name.charCodeAt(0)-97;}
 
 function renderMoves(){
   const list=$('move-list');list.replaceChildren();const moves=state.room.moves;
