@@ -8,6 +8,9 @@ import software.ulpgc.chess.architecture.model.StoredRoom;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 
@@ -54,6 +57,29 @@ class SqliteRoomRepositoryTest {
     @Test
     void returnsNothingForUnknownCodes() throws IOException {
         assertTrue(roomRepository.findByCode("ZZZZZZ").isEmpty());
+    }
+
+    @Test
+    void damagedGameDoesNotHideTheOtherRooms() throws IOException, SQLException {
+        roomRepository.insert(createWaitingGame());
+        roomRepository.insert(new ChessGame("damaged-id", "DAMAGE", "room-creator", "second-player",
+                Instant.now(), 5, false));
+        saveIllegalMoveIn("DAMAGE");
+
+        List<StoredRoom> storedRooms = roomRepository.findAll();
+
+        assertEquals(List.of("ABC123"), storedRooms.stream().map(storedRoom -> storedRoom.game().code()).toList());
+    }
+
+    private void saveIllegalMoveIn(String roomCode) throws IOException, SQLException {
+        SqliteConnectionFactory connectionFactory =
+                new SqliteConnectionFactory(temporaryDirectory.resolve("match.db"));
+        try (Connection connection = connectionFactory.openConnection();
+             PreparedStatement updateStatement = connection.prepareStatement(
+                     "UPDATE chess_rooms SET moves = 'e2e5' WHERE room_code = ?")) {
+            updateStatement.setString(1, roomCode);
+            assertEquals(1, updateStatement.executeUpdate());
+        }
     }
 
     private SqliteRoomRepository createRepository() throws IOException {

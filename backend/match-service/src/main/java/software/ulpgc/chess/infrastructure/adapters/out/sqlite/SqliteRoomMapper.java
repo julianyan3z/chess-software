@@ -44,7 +44,7 @@ final class SqliteRoomMapper {
             replaySavedMoves(game, roomRow.getString("moves"));
             return new StoredRoom(game, roomRow.getInt("revision"));
         } catch (RuntimeException exception) {
-            throw new SQLException("La sala guardada contiene datos inválidos.", exception);
+            throw new UnreadableRoomException(roomRow.getString("room_code"), exception);
         }
     }
 

@@ -17,6 +17,7 @@ import java.util.Optional;
 public final class SqliteRoomRepository implements RoomRepository {
     private final SqliteConnectionFactory connectionFactory;
     private final SqliteRoomMapper roomMapper = new SqliteRoomMapper();
+    private final UnreadableRoomReporter unreadableRoomReporter = new UnreadableRoomReporter();
 
     public SqliteRoomRepository(SqliteConnectionFactory connectionFactory) throws IOException {
         this.connectionFactory = connectionFactory;
@@ -47,11 +48,20 @@ public final class SqliteRoomRepository implements RoomRepository {
              ResultSet roomRows = findStatement.executeQuery()) {
             List<StoredRoom> storedRooms = new ArrayList<>();
             while (roomRows.next()) {
-                storedRooms.add(roomMapper.readStoredRoom(roomRows));
+                addReadableRoom(roomRows, storedRooms);
             }
             return storedRooms;
         } catch (SQLException exception) {
             throw new IOException("No se pudieron consultar las salas.", exception);
+        }
+    }
+
+    /** One damaged game must not hide the others. */
+    private void addReadableRoom(ResultSet roomRow, List<StoredRoom> storedRooms) throws SQLException {
+        try {
+            storedRooms.add(roomMapper.readStoredRoom(roomRow));
+        } catch (UnreadableRoomException exception) {
+            unreadableRoomReporter.reportOnce(exception);
         }
     }
 
