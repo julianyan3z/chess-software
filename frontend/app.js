@@ -1,12 +1,21 @@
 import { ChessService } from './application/chess-service.js';
 import { HttpChessService } from './adapters/http-chess-service.js';
-import { toSquareIndex, toSquareName } from './domain/board-square.js';
-import { findLegalTargets } from './domain/legal-target-finder.js';
+import { ChessClock } from './domain/chess-clock.js';
+import { createRoomAwaitingBotReply, hasPositionChanged, isBotAboutToReply, isPlayerTurn } from './domain/chess-room.js';
+import { PieceSelection } from './domain/piece-selection.js';
+import { BoardView } from './ui/board-view.js';
+import { ClockView } from './ui/clock-view.js';
+import { MoveListView } from './ui/move-list-view.js';
+import { findElement as $ } from './ui/page-elements.js';
+import { describeRoomStatus, describeTurn } from './ui/room-descriptions.js';
 
 const TOKEN_KEY = 'chess.rooms.session';
-const symbols = {P:'♙',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔'};
-const state = {token:localStorage.getItem(TOKEN_KEY), player:null, room:null, selected:null, targets:new Set(), whiteMs:0, blackMs:0, lastClock:Date.now(), busy:false};
-const $ = id => document.getElementById(id);
+const state = {token:localStorage.getItem(TOKEN_KEY), player:null, room:null, busy:false};
+const pieceSelection = new PieceSelection();
+const chessClock = new ChessClock();
+const boardView = new BoardView($('board'), selectSquare);
+const clockView = new ClockView($('white-clock'), $('black-clock'));
+const moveListView = new MoveListView($('move-list'), $('move-count'));
 const chessService = new ChessService(new HttpChessService(() => state.token));
 
 function showMessage(id,text,isError=true) { const el=$(id); el.textContent=text; el.classList.toggle('success',!isError); }
@@ -84,59 +93,40 @@ async function refreshRooms(){
 $('refresh-rooms').addEventListener('click',refreshRooms);
 
 function showRoom(room){
-  const previousSelection=state.selected;
   state.room=room;
-  const selectedIndex=previousSelection?toSquareIndex(previousSelection):-1;
-  const selectedPiece=selectedIndex>=0?room.board[selectedIndex]:'';
-  const selectedPieceIsMine=selectedPiece&&(room.turn==='WHITE'?selectedPiece[0]==='w':selectedPiece[0]==='b');
-  const selectionIsStillValid=previousSelection&&room.status==='ACTIVE'&&room.currentPlayer&&room.currentPlayer.toLowerCase()===state.player.nickname.toLowerCase()&&selectedPieceIsMine;
-  state.selected=selectionIsStillValid?previousSelection:null;
-  state.targets=selectionIsStillValid?findLegalTargets(state.room.board,selectedIndex):new Set();
+  pieceSelection.refresh(room,state.player.nickname);
+  chessClock.synchronize(room);
   $('game-code').textContent=room.code;$('white-name').textContent=room.white;$('black-name').textContent=room.black||'Esperando rival';
-  $('game-status').textContent=room.status==='WAITING'?'Esperando rival':room.finishReason==='CHECKMATE'?'Jaque mate':room.finishReason==='STALEMATE'?'Tablas':room.status==='FINISHED'?'Partida terminada':room.check?'Jaque':'En curso';
-  state.whiteMs=room.whiteTimeMillis;state.blackMs=room.blackTimeMillis;state.lastClock=Date.now();
-  updateClockLabels();renderBoard();renderMoves();
-  const isMyTurn=room.currentPlayer&&room.currentPlayer.toLowerCase()===state.player.nickname.toLowerCase();
-  $('turn-message').textContent=room.status==='WAITING'?'Comparte el código para que se una tu rival.':room.finishMessage|| (room.check?`¡Jaque al rey de ${room.checkedPlayer}!`:isMyTurn?'Te toca mover. Selecciona una pieza.':`Juega ${room.currentPlayer||'tu rival'} (${room.turn==='WHITE'?'blancas':'negras'}).`);
+  $('game-status').textContent=describeRoomStatus(room);
+  $('turn-message').textContent=describeTurn(room,state.player.nickname);
   $('turn-message').classList.toggle('error',room.check);
+  renderPosition();
   showScreen('game');
 }
 
-function renderBoard(){
-  if(!state.room)return; const board=$('board');board.replaceChildren();
-  state.room.board.forEach((piece,index)=>{
-    const square=document.createElement('button');square.type='button';square.className=`square ${(Math.floor(index/8)+index%8)%2?'dark':'light'}`;
-    const name=toSquareName(index);
-    if(name===state.selected)square.classList.add('selected');
-    if(state.targets.has(name))square.classList.add(piece?'capture':'target');
-    if(piece){const symbol=document.createElement('span');symbol.className=piece[0]==='w'?'piece-white':'piece-black';symbol.textContent=symbols[piece[1]]||'';square.append(symbol);}
-    square.setAttribute('aria-label',`${name}${piece?` ${piece[0]==='w'?'blanca':'negra'} ${piece[1]}`:''}`);
-    square.addEventListener('click',()=>selectSquare(index));board.append(square);
-  });
+function renderPosition(){
+  boardView.render(state.room.board,pieceSelection);
+  moveListView.render(state.room.moves);
+  clockView.render(chessClock,state.room);
 }
-function selectSquare(index){
-  const room=state.room;
-  if(!room||room.status!=='ACTIVE'||room.currentPlayer.toLowerCase()!==state.player.nickname.toLowerCase())return;
-  const name=toSquareName(index),piece=room.board[index],mine=piece&&(room.turn==='WHITE'?piece[0]==='w':piece[0]==='b');
-  if(!state.selected){if(!mine)return;state.selected=name;state.targets=findLegalTargets(state.room.board,index);renderBoard();return;}
-  if(name===state.selected){state.selected=null;state.targets.clear();renderBoard();return;}
-  if(mine){state.selected=name;state.targets=findLegalTargets(state.room.board,index);renderBoard();return;}
-  if(!state.targets.has(name))return;
-  const from=state.selected;state.selected=null;state.targets.clear();renderBoard();submitMove(from,name);
+function selectSquare(squareIndex){
+  if(!state.room||!isPlayerTurn(state.room,state.player.nickname))return;
+  const completedMove=pieceSelection.chooseSquare(state.room,squareIndex);
+  boardView.render(state.room.board,pieceSelection);
+  if(completedMove)submitMove(completedMove);
 }
-async function submitMove(from,to){
+async function submitMove({sourceSquareName,targetSquareName}){
   const previousRoom=state.room;
-  const botIsPlaying=previousRoom.botGame&&previousRoom.turn==='WHITE';
+  const botIsPlaying=isBotAboutToReply(previousRoom);
   if(botIsPlaying){
-    const board=previousRoom.board.slice(),fromIndex=toSquareIndex(from),toIndex=toSquareIndex(to);
-    board[toIndex]=board[fromIndex];board[fromIndex]='';
-    state.room={...previousRoom,board,moves:[...previousRoom.moves,`${from}${to}`],turn:'BLACK',currentPlayer:previousRoom.black};
-    state.busy=true;state.lastClock=Date.now();
+    state.room=createRoomAwaitingBotReply(previousRoom,sourceSquareName,targetSquareName);
+    state.busy=true;
+    chessClock.restartCountdown();
     $('game-status').textContent='El bot está pensando';
     $('turn-message').textContent='El bot está pensando…';
-    renderBoard();renderMoves();updateClockLabels();
+    renderPosition();
   }
-  try{const room=await chessService.playMove(previousRoom.code,from,to);showRoom(room);}
+  try{showRoom(await chessService.playMove(previousRoom.code,sourceSquareName,targetSquareName));}
   catch(error){
     if(botIsPlaying)showRoom(previousRoom);
     $('turn-message').textContent=error.message;$('turn-message').classList.add('error');
@@ -144,28 +134,10 @@ async function submitMove(from,to){
   finally{if(botIsPlaying)state.busy=false;}
 }
 
-function renderMoves(){
-  const list=$('move-list');list.replaceChildren();const moves=state.room.moves;
-  if(!moves.length){const empty=document.createElement('li');empty.className='empty-state';empty.textContent='Aún no hay movimientos.';list.append(empty);}
-  for(let i=0;i<moves.length;i+=2){
-    const row=document.createElement('li');const num=document.createElement('span');num.className='move-number';num.textContent=`${Math.floor(i/2)+1}.`;
-    const white=document.createElement('span');white.textContent=`${moves[i].slice(0,2)} → ${moves[i].slice(2,4)}`;
-    const black=document.createElement('span');black.textContent=moves[i+1]?`${moves[i+1].slice(0,2)} → ${moves[i+1].slice(2,4)}`:'';
-    row.append(num,white,black);list.append(row);
-  }
-  $('move-count').textContent=moves.length;
-}
-function updateClockLabels(){
-  $('white-clock').textContent=formatTime(state.whiteMs);$('black-clock').textContent=formatTime(state.blackMs);
-  $('white-clock').classList.toggle('active',state.room?.turn==='WHITE'&&state.room.status==='ACTIVE');
-  $('black-clock').classList.toggle('active',state.room?.turn==='BLACK'&&state.room.status==='ACTIVE');
-}
-function formatTime(ms){const seconds=Math.max(0,Math.floor(ms/1000));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;}
 setInterval(()=>{
   if(!state.room||$('game-screen').hidden||state.room.status!=='ACTIVE')return;
-  const now=Date.now(),elapsed=now-state.lastClock;state.lastClock=now;
-  if(state.room.turn==='WHITE')state.whiteMs=Math.max(0,state.whiteMs-elapsed);else state.blackMs=Math.max(0,state.blackMs-elapsed);
-  updateClockLabels();
+  chessClock.discountElapsedTime(state.room.turn);
+  clockView.render(chessClock,state.room);
 },1000);
 
 $('copy-code').addEventListener('click',async()=>{if(!state.room)return;try{await navigator.clipboard.writeText(state.room.code);$('copy-code').textContent='Copiado';setTimeout(()=>$('copy-code').textContent='Copiar código',1500);}catch{$('turn-message').textContent=`Código de sala: ${state.room.code}`;}});
@@ -179,15 +151,9 @@ setInterval(async()=>{
   if(!state.room||$('game-screen').hidden||state.busy)return;
   try{
     const room=await chessService.getRoom(state.room.code);
-    const previous=state.room;
-    const positionChanged=room.moves.length!==previous.moves.length
-      ||room.status!==previous.status
-      ||room.turn!==previous.turn;
-    if(positionChanged){showRoom(room);return;}
-    state.whiteMs=room.whiteTimeMillis;
-    state.blackMs=room.blackTimeMillis;
-    state.lastClock=Date.now();
-    updateClockLabels();
+    if(hasPositionChanged(state.room,room)){showRoom(room);return;}
+    chessClock.synchronize(room);
+    clockView.render(chessClock,state.room);
   }
   catch(error){$('turn-message').textContent=error.message;}
 },2500);
