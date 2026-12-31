@@ -1,4 +1,6 @@
 import { ChessService } from './application/chess-service.js';
+import { PlayerSession } from './application/player-session.js';
+import { BrowserSessionTokenStorage } from './adapters/browser-session-token-storage.js';
 import { HttpChessService } from './adapters/http-chess-service.js';
 import { ChessClock } from './domain/chess-clock.js';
 import { createRoomAwaitingBotReply, hasPositionChanged, isBotAboutToReply, isPlayerTurn } from './domain/chess-room.js';
@@ -9,14 +11,14 @@ import { MoveListView } from './ui/move-list-view.js';
 import { findElement as $ } from './ui/page-elements.js';
 import { describeRoomStatus, describeTurn } from './ui/room-descriptions.js';
 
-const TOKEN_KEY = 'chess.rooms.session';
-const state = {token:localStorage.getItem(TOKEN_KEY), player:null, room:null, busy:false};
+const state = {room:null, busy:false};
+const playerSession = new PlayerSession(new BrowserSessionTokenStorage());
 const pieceSelection = new PieceSelection();
 const chessClock = new ChessClock();
 const boardView = new BoardView($('board'), selectSquare);
 const clockView = new ClockView($('white-clock'), $('black-clock'));
 const moveListView = new MoveListView($('move-list'), $('move-count'));
-const chessService = new ChessService(new HttpChessService(() => state.token));
+const chessService = new ChessService(new HttpChessService(() => playerSession.token));
 
 function showMessage(id,text,isError=true) { const el=$(id); el.textContent=text; el.classList.toggle('success',!isError); }
 function showScreen(name) {
@@ -44,13 +46,13 @@ $('auth-form').addEventListener('submit',async event=>{
   try {
     const submitAccount=registering?chessService.register.bind(chessService):chessService.login.bind(chessService);
     const data=await submitAccount($('username').value.trim(),$('password').value);
-    state.token=data.token; state.player=data.player; localStorage.setItem(TOKEN_KEY,data.token); enterLobby();
+    playerSession.open(data); enterLobby();
   } catch(error) { showMessage('auth-message',error.message); }
   finally {button.disabled=false;}
 });
 
 function enterLobby(){
-  $('account-name').textContent=state.player.username; $('welcome-name').textContent=state.player.nickname;
+  $('account-name').textContent=playerSession.player.username; $('welcome-name').textContent=playerSession.player.nickname;
   showScreen('lobby'); refreshRooms();
 }
 
@@ -69,13 +71,13 @@ $('room-code').addEventListener('keydown',event=>{if(event.key==='Enter')joinRoo
 async function joinRoom(){
   const code=$('room-code').value.trim().toUpperCase(); if(!code){showMessage('lobby-message','Escribe el código de la sala.');return;}
   setBusy(true);
-  try { const room=await chessService.joinRoom(code,state.player.nickname); showRoom(room); }
+  try { const room=await chessService.joinRoom(code,playerSession.player.nickname); showRoom(room); }
   catch(error){showMessage('lobby-message',error.message);}
   finally{setBusy(false);}
 }
 
 async function refreshRooms(){
-  if(!state.token||$('lobby-screen').hidden)return;
+  if(!playerSession.hasToken()||$('lobby-screen').hidden)return;
   try {
     const rooms=await chessService.listRooms(); const list=$('rooms-list'); list.replaceChildren();
     if(!rooms.length){list.innerHTML='<div class="empty-state">Todavía no hay salas. ¡Crea la primera!</div>';return;}
@@ -94,11 +96,11 @@ $('refresh-rooms').addEventListener('click',refreshRooms);
 
 function showRoom(room){
   state.room=room;
-  pieceSelection.refresh(room,state.player.nickname);
+  pieceSelection.refresh(room,playerSession.player.nickname);
   chessClock.synchronize(room);
   $('game-code').textContent=room.code;$('white-name').textContent=room.white;$('black-name').textContent=room.black||'Esperando rival';
   $('game-status').textContent=describeRoomStatus(room);
-  $('turn-message').textContent=describeTurn(room,state.player.nickname);
+  $('turn-message').textContent=describeTurn(room,playerSession.player.nickname);
   $('turn-message').classList.toggle('error',room.check);
   renderPosition();
   showScreen('game');
@@ -110,7 +112,7 @@ function renderPosition(){
   clockView.render(chessClock,state.room);
 }
 function selectSquare(squareIndex){
-  if(!state.room||!isPlayerTurn(state.room,state.player.nickname))return;
+  if(!state.room||!isPlayerTurn(state.room,playerSession.player.nickname))return;
   const completedMove=pieceSelection.chooseSquare(state.room,squareIndex);
   boardView.render(state.room.board,pieceSelection);
   if(completedMove)submitMove(completedMove);
@@ -142,7 +144,7 @@ setInterval(()=>{
 
 $('copy-code').addEventListener('click',async()=>{if(!state.room)return;try{await navigator.clipboard.writeText(state.room.code);$('copy-code').textContent='Copiado';setTimeout(()=>$('copy-code').textContent='Copiar código',1500);}catch{$('turn-message').textContent=`Código de sala: ${state.room.code}`;}});
 $('back-to-lobby').addEventListener('click',()=>{state.room=null;showScreen('lobby');refreshRooms();});
-function logout(){localStorage.removeItem(TOKEN_KEY);state.token=null;state.player=null;state.room=null;showScreen('auth');}
+function logout(){playerSession.close();state.room=null;showScreen('auth');}
 $('logout').addEventListener('click',logout);
 function setBusy(value){state.busy=value;for(const id of ['create-room','create-bot','join-room'])$(id).disabled=value;}
 
@@ -158,6 +160,6 @@ setInterval(async()=>{
   catch(error){$('turn-message').textContent=error.message;}
 },2500);
 
-if(state.token){
-  chessService.getCurrentPlayer().then(player=>{state.player=player;enterLobby();}).catch(()=>{localStorage.removeItem(TOKEN_KEY);state.token=null;showScreen('auth');});
+if(playerSession.hasToken()){
+  chessService.getCurrentPlayer().then(player=>{playerSession.resumeAs(player);enterLobby();}).catch(()=>{playerSession.close();showScreen('auth');});
 } else showScreen('auth');
