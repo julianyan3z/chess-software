@@ -8,3 +8,8 @@ export function createElement(tagName, className = '', textContent = '') {
   element.textContent = textContent;
   return element;
 }
+
+export function showMessage(messageElement, text, isError = true) {
+  messageElement.textContent = text;
+  messageElement.classList.toggle('success', !isError);
+}
