@@ -7,5 +7,5 @@ export class ChessServicePort {
   async getRoom(code) { throw new Error('getRoom is not implemented'); }
   async joinRoom(code) { throw new Error('joinRoom is not implemented'); }
   async listRooms() { throw new Error('listRooms is not implemented'); }
-  async playMove(code, from, to) { throw new Error('playMove is not implemented'); }
+  async playMove(code, from, to, promotion) { throw new Error('playMove is not implemented'); }
 }

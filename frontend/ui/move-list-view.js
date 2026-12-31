@@ -1,4 +1,5 @@
 import { createElement } from './page-elements.js';
+import { findPieceSymbol } from './piece-symbols.js';
 
 const MOVES_PER_ROW = 2;
 
@@ -33,6 +34,9 @@ function createMoveRow(rowNumber, whiteMove, blackMove) {
   return moveRow;
 }
 
-function describeMove(move) {
-  return move ? `${move.slice(0, 2)} → ${move.slice(2, 4)}` : '';
+export function describeMove(move) {
+  if (!move) return '';
+  const promotionPiece = move.slice(4);
+  const promotionDescription = promotionPiece ? ` = ${findPieceSymbol(promotionPiece)}` : '';
+  return `${move.slice(0, 2)} → ${move.slice(2, 4)}${promotionDescription}`;
 }

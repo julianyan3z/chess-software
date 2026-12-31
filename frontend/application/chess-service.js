@@ -36,7 +36,7 @@ export class ChessService {
     return this.port.listRooms();
   }
 
-  playMove(code, from, to) {
-    return this.port.playMove(code, from, to);
+  playMove(code, from, to, promotion) {
+    return this.port.playMove(code, from, to, promotion);
   }
 }

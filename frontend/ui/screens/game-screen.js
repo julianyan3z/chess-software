@@ -2,12 +2,14 @@ import { ChessClock } from '../../domain/chess-clock.js';
 import {
   createRoomAwaitingBotReply, hasPositionChanged, isBotAboutToReply, isPlayerTurn
 } from '../../domain/chess-room.js';
+import { isPromotionMove } from '../../domain/pawn-promotion.js';
 import { PieceSelection } from '../../domain/piece-selection.js';
 import { SessionExpiredError } from '../../ports/session-expired-error.js';
 import { BoardView } from '../board-view.js';
 import { ClockView } from '../clock-view.js';
 import { MoveListView } from '../move-list-view.js';
 import { findElement } from '../page-elements.js';
+import { PromotionDialog } from '../promotion-dialog.js';
 import { describeRoomStatus, describeTurn } from '../room-descriptions.js';
 
 const CLOCK_REFRESH_MILLIS = 1000;
@@ -37,6 +39,8 @@ export class GameScreen {
     this.copyCodeButton = findElement('copy-code');
     this.boardView = new BoardView(findElement('board'), squareIndex => this.chooseSquare(squareIndex));
     this.clockView = new ClockView(findElement('white-clock'), findElement('black-clock'));
+    this.promotionDialog = new PromotionDialog(
+      findElement('promotion-dialog'), findElement('promotion-options'));
     this.moveListView = new MoveListView(findElement('move-list'), findElement('move-count'));
   }
 
@@ -62,6 +66,7 @@ export class GameScreen {
   closeRoom() {
     this.room = null;
     this.isWaitingForBot = false;
+    this.promotionDialog.cancel();
   }
 
   showRoom(room) {
@@ -92,7 +97,17 @@ export class GameScreen {
     if (!this.room || !isPlayerTurn(this.room, this.playerSession.player.nickname)) return;
     const completedMove = this.pieceSelection.chooseSquare(this.room, squareIndex);
     this.boardView.render(this.room.board, this.pieceSelection);
-    if (completedMove) this.playMove(completedMove);
+    if (completedMove) this.playMoveWithPromotion(completedMove);
+  }
+
+  async playMoveWithPromotion(completedMove) {
+    if (!isPromotionMove(this.room.board, completedMove)) {
+      await this.playMove(completedMove);
+      return;
+    }
+    const promotionPiece = await this.promotionDialog.askForPiece();
+    const canStillMove = this.room && isPlayerTurn(this.room, this.playerSession.player.nickname);
+    if (promotionPiece && canStillMove) await this.playMove({ ...completedMove, promotionPiece });
   }
 
   async playMove(completedMove) {
@@ -100,7 +115,8 @@ export class GameScreen {
     if (isBotAboutToReply(roomBeforeMove)) this.showBotThinking(completedMove);
     try {
       const updatedRoom = await this.chessService.playMove(
-        roomBeforeMove.code, completedMove.sourceSquareName, completedMove.targetSquareName);
+        roomBeforeMove.code, completedMove.sourceSquareName, completedMove.targetSquareName,
+        completedMove.promotionPiece);
       if (this.isRoomOpen(roomBeforeMove.code)) this.showRoom(updatedRoom);
     } catch (error) {
       if (this.isRoomOpen(roomBeforeMove.code)) this.showRejectedMove(roomBeforeMove, error);
@@ -109,9 +125,9 @@ export class GameScreen {
     }
   }
 
-  showBotThinking({ sourceSquareName, targetSquareName }) {
+  showBotThinking(completedMove) {
     this.isWaitingForBot = true;
-    this.room = createRoomAwaitingBotReply(this.room, sourceSquareName, targetSquareName);
+    this.room = createRoomAwaitingBotReply(this.room, completedMove);
     this.chessClock.restartCountdown();
     this.statusElement.textContent = 'El bot está pensando';
     this.showTurnMessage('El bot está pensando…');

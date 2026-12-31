@@ -72,6 +72,8 @@ Requiere autenticación. Envía las casillas de origen y destino, usando coorden
 }
 ```
 
+`promotion` es opcional y solo se usa cuando un peón llega a la última fila: `Q` (dama), `R` (torre), `B` (alfil) o `N` (caballo). Si se omite, el peón se convierte en dama; otro valor responde `400 Bad Request`.
+
 Devuelve el estado actualizado. Una jugada inválida responde `400 Bad Request`; una sala inexistente responde `404 Not Found`; una partida terminada o un conflicto de actualización responde `409 Conflict`.
 
 ### `GET /api/matches/{id}`
@@ -98,7 +100,7 @@ Las consultas y operaciones de sala devuelven un objeto con estos campos:
 | `check` | booleano | Indica si algún rey está en jaque. |
 | `checkedPlayer` | texto o `null` | Nombre del jugador en jaque. |
 | `board` | arreglo de 64 textos | Tablero por filas, desde la esquina superior izquierda; pieza como `wP`, `bK`, etc., o texto vacío. |
-| `moves` | arreglo de textos | Movimientos registrados como origen y destino, por ejemplo `e2e4`. |
+| `moves` | arreglo de textos | Movimientos registrados como origen y destino, por ejemplo `e2e4`. Una promoción añade la pieza elegida, por ejemplo `e7e8q`. |
 
 ## Errores
 

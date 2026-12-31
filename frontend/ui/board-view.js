@@ -1,7 +1,6 @@
 import { columnOf, rowOf, toSquareName } from '../domain/board-square.js';
 import { createElement } from './page-elements.js';
-
-const SYMBOLS_BY_PIECE_TYPE = { P: '♙', R: '♖', N: '♘', B: '♗', Q: '♕', K: '♔' };
+import { findPieceSymbol } from './piece-symbols.js';
 
 /** Draws the chessboard and reports which square the player clicks. */
 export class BoardView {
@@ -34,7 +33,7 @@ function squareColorClass(squareIndex) {
 
 function createPieceSymbol(piece) {
   const pieceColorClass = piece[0] === 'w' ? 'piece-white' : 'piece-black';
-  return createElement('span', pieceColorClass, SYMBOLS_BY_PIECE_TYPE[piece[1]] || '');
+  return createElement('span', pieceColorClass, findPieceSymbol(piece[1]));
 }
 
 function describeSquare(squareName, piece) {

@@ -24,14 +24,15 @@ export function hasPositionChanged(previousRoom, updatedRoom) {
 }
 
 /** Anticipates White's move so it is visible while the bot prepares its reply. */
-export function createRoomAwaitingBotReply(room, sourceSquareName, targetSquareName) {
+export function createRoomAwaitingBotReply(room, { sourceSquareName, targetSquareName, promotionPiece }) {
   const board = room.board.slice();
-  board[toSquareIndex(targetSquareName)] = board[toSquareIndex(sourceSquareName)];
+  const movingPiece = board[toSquareIndex(sourceSquareName)];
+  board[toSquareIndex(targetSquareName)] = promotionPiece ? `${movingPiece[0]}${promotionPiece}` : movingPiece;
   board[toSquareIndex(sourceSquareName)] = '';
   return {
     ...room,
     board,
-    moves: [...room.moves, `${sourceSquareName}${targetSquareName}`],
+    moves: [...room.moves, `${sourceSquareName}${targetSquareName}${promotionPiece?.toLowerCase() ?? ''}`],
     turn: 'BLACK',
     currentPlayer: room.black
   };

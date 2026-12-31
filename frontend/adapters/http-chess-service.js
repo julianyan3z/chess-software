@@ -36,7 +36,7 @@ export class HttpChessService extends ChessServicePort {
     return this.api.get('/rooms');
   }
 
-  playMove(code, from, to) {
-    return this.api.post(`/rooms/${encodeURIComponent(code)}/moves`, { from, to });
+  playMove(code, from, to, promotion) {
+    return this.api.post(`/rooms/${encodeURIComponent(code)}/moves`, { from, to, promotion });
   }
 }
