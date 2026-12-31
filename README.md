@@ -73,7 +73,10 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 
 ### Componentes del backend
 
-- `backend/game/.../domain/ChessGame`: tablero, turnos, reloj, movimientos y reglas que se validan.
+- `backend/game/.../domain/ChessGame`: tablero, turnos, reloj, movimientos y resultado de la partida.
+- `backend/game/.../domain/ChessRules`: decide si una jugada es legal y si queda alguna disponible.
+- `backend/game/.../domain/movement`: una clase por pieza (`KnightMovementRule`, `PawnMovementRule`...), el selector que elige la regla y `CheckDetector`, que detecta el jaque.
+- `backend/game/.../domain/ChessBotMoveSelector`: elige la jugada del bot.
 - `backend/game/.../domain/ChessGameClock`: tiempo restante de cada jugador y comienzo del reloj.
 - `backend/match-service/.../usecases/RoomService` y `AccountService`: creación y unión a salas, jugadas, registro e inicio de sesión.
 - `backend/match-service/.../ports/in`: contratos `RoomUseCases` y `AccountUseCases` que usa el adaptador HTTP.
@@ -99,6 +102,8 @@ scripts/open-web.ps1            abre la aplicación en el navegador
 El modo contra bot permite practicar sin una segunda persona. El bot elige una jugada legal al azar, espera brevemente antes de mover y evita capturar si tiene otra jugada legal tranquila. Las marcas de destino y los avisos de jaque también ayudan a entender qué movimientos están disponibles. Son ayudas sencillas que encajan con la idea principal de crear y jugar partidas en salas.
 
 ## Comprobaciones
+
+Desde la raíz, ejecuta `mvn test` para comprobar las reglas, el resultado de la partida y el bot con JUnit.
 
 Desde `frontend/`, ejecuta `npm test`. Estas pruebas usan un adaptador falso para comprobar las acciones de `ChessService` sin iniciar el backend.
 
