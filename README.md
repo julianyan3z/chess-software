@@ -85,7 +85,7 @@ Las clases `...SqlStatements` guardan las sentencias SQL de cada tabla y los rep
 - `backend/match-service/.../ports/in`: un contrato por acción, como `CreateRoomUseCase`. `RoomUseCases` y `AccountUseCases` los agrupan para el adaptador HTTP.
 - `backend/match-service/.../ports/out`: contratos de persistencia (`RoomRepository`, `UserAccountRepository`, `PlayerSessionRepository`, `PlayerProfileRepository`), de seguridad (`PasswordHasher`, `SessionTokenGenerator`) y de espera del bot (`BotThinkingDelay`).
 - `backend/match-service/.../adapters/in/http`: `ChessHttpServer` arranca Javalin, `RequestPlayerAuthenticator` identifica al jugador y `HttpErrorHandler` convierte las excepciones en respuestas de error.
-- `backend/match-service/.../adapters/in/http/controllers`: un controlador por grupo de rutas (`AccountController`, `RoomController`, `MatchController` y `HealthController`).
+- `backend/match-service/.../adapters/in/http/controllers`: un controlador por grupo de rutas (`AccountController`, `PlayerStatisticsController`, `RoomController`, `MatchController` y `HealthController`).
 - `backend/match-service/.../adapters/in/http/json`: lectura de las peticiones y conversión de jugadores y partidas a JSON.
 - `backend/match-service/.../adapters/out`: implementación de los puertos con un repositorio SQLite por tabla (`sqlite`), PBKDF2 (`security`) y una pausa fija para el bot (`timing`).
 - `SqliteRoomMapper`: convierte las filas SQLite de una sala al modelo `StoredRoom` y prepara sus parámetros de persistencia.
@@ -105,7 +105,7 @@ Las clases `...SqlStatements` guardan las sentencias SQL de cada tabla y los rep
 
 ### Modelo de datos
 
-`UserAccount` guarda identificador, nombre de usuario, salt y hash de contraseña. `PlayerProfile` contiene el nombre visible y estadísticas. `ChessGame` representa la sala/partida, sus jugadores, control de tiempo y estado; los movimientos se guardan en orden y se reproducen para reconstruir el tablero. Las sesiones guardan hashes de token. La persistencia separa esos datos en `auth.db`, `player.db` y `match.db`.
+`UserAccount` guarda identificador, nombre de usuario, salt y hash de contraseña. `PlayerProfile` contiene el nombre visible. Las estadísticas (`PlayerStatistics`) no se guardan: se calculan a partir de las partidas terminadas, así también cuentan las que acaban por tiempo sin que nadie haga una petición. `ChessGame` representa la sala/partida, sus jugadores, control de tiempo y estado; los movimientos se guardan en orden y se reproducen para reconstruir el tablero. Las sesiones guardan hashes de token. La persistencia separa esos datos en `auth.db`, `player.db` y `match.db`.
 
 ## Aportación propia
 
@@ -117,7 +117,7 @@ Desde la raíz, ejecuta `mvn test` para comprobar con JUnit las reglas, el resul
 
 Desde `frontend/`, ejecuta `npm test`. Estas pruebas comprueban las reglas, la selección de piezas, el reloj, los textos de estado, la sesión y las acciones de `ChessService` sin iniciar el backend.
 
-La última ejecución terminó correctamente: 22 pruebas aprobadas y 0 fallidas.
+La última ejecución terminó correctamente: 27 pruebas aprobadas y 0 fallidas.
 
 Para la comprobación manual, levanta Docker con el comando de arriba y sigue este flujo:
 
@@ -166,8 +166,10 @@ Kong enruta `/api` y la web; limita el API a 120 solicitudes por minuto. NGINX d
 - Salas para dos cuentas, historial de movimientos y relojes de 3, 5, 10 o 30 minutos.
 - Modo contra un bot sencillo: espera brevemente antes de mover y, si puede, elige una jugada legal sin captura para que la partida sea más tranquila.
 - Detección de jaque, jaque mate y tablas por ahogado. Se impiden las jugadas que dejan al propio rey en jaque.
+- Promoción del peón: al llegar a la última fila, el jugador elige dama, torre, alfil o caballo. El bot siempre elige dama.
+- Partidas ganadas, perdidas y en tablas de cada jugador, incluidas las jugadas contra el bot.
 
-Las reglas todavía no cubren todas las situaciones oficiales: faltan enroque, promoción de peones y captura al paso. El bot tiene una única estrategia sencilla y no ofrece niveles configurables.
+Las reglas todavía no cubren todas las situaciones oficiales: faltan el enroque y la captura al paso. El bot tiene una única estrategia sencilla y no ofrece niveles configurables.
 
 ## API
 
@@ -180,6 +182,7 @@ El detalle de cuerpos JSON, respuestas, estados y errores está en [docs/api-con
 | `GET /api/health` | Estado y nombre de la réplica. |
 | `POST /api/register` / `POST /api/login` | Crear cuenta o iniciar sesión. |
 | `GET /api/me` | Consultar la sesión actual. |
+| `GET /api/me/statistics` | Consultar los resultados del jugador. |
 | `GET /api/rooms` | Listar salas. |
 | `POST /api/rooms` | Crear sala con control de tiempo y opción de bot. |
 | `GET /api/rooms/{code}` | Consultar tablero, reloj e historial. |
