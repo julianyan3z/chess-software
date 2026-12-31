@@ -1,25 +1,37 @@
 package software.ulpgc.chess;
 
 import software.ulpgc.chess.architecture.ports.in.AccountUseCases;
+import software.ulpgc.chess.architecture.ports.in.RoomUseCases;
 import software.ulpgc.chess.architecture.ports.out.PasswordHasher;
+import software.ulpgc.chess.architecture.ports.out.RoomRepository;
 import software.ulpgc.chess.architecture.ports.out.SessionTokenGenerator;
-import software.ulpgc.chess.architecture.usecases.RoomService;
 import software.ulpgc.chess.architecture.usecases.account.AuthenticatePlayerService;
 import software.ulpgc.chess.architecture.usecases.account.LoginPlayerService;
 import software.ulpgc.chess.architecture.usecases.account.PlayerSessionCreator;
 import software.ulpgc.chess.architecture.usecases.account.RegisterPlayerService;
+import software.ulpgc.chess.architecture.usecases.room.BotTurnPlayer;
+import software.ulpgc.chess.architecture.usecases.room.CreateRoomService;
+import software.ulpgc.chess.architecture.usecases.room.FindMatchByIdService;
+import software.ulpgc.chess.architecture.usecases.room.FindRoomByCodeService;
+import software.ulpgc.chess.architecture.usecases.room.JoinRoomService;
+import software.ulpgc.chess.architecture.usecases.room.ListRoomsService;
+import software.ulpgc.chess.architecture.usecases.room.PlayMoveService;
 import software.ulpgc.chess.infrastructure.adapters.in.http.ChessHttpServer;
 import software.ulpgc.chess.infrastructure.adapters.out.SqliteIdentityRepository;
 import software.ulpgc.chess.infrastructure.adapters.out.SqliteRoomRepository;
 import software.ulpgc.chess.infrastructure.adapters.out.security.Pbkdf2PasswordHasher;
 import software.ulpgc.chess.infrastructure.adapters.out.security.SecureRandomSessionTokenGenerator;
+import software.ulpgc.chess.infrastructure.adapters.out.timing.FixedBotThinkingDelay;
 import software.ulpgc.chess.infrastructure.dialect.SqliteDialect;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 
 /** Starts the match service and connects the adapters to the use cases. */
 public final class MatchServiceMain {
+    private static final Duration BOT_THINKING_TIME = Duration.ofMillis(350);
+
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getProperty("chess.port", readSetting("CHESS_PORT", "8080")));
         Path matchDatabaseFile = Path.of(System.getProperty("chess.database",
@@ -30,9 +42,10 @@ public final class MatchServiceMain {
         SqliteDialect sqliteDialect = new SqliteDialect();
         AccountUseCases accountUseCases = createAccountUseCases(
                 new SqliteIdentityRepository(authDatabaseFile, playerDatabaseFile, sqliteDialect));
-        RoomService roomService = new RoomService(new SqliteRoomRepository(matchDatabaseFile, sqliteDialect));
+        RoomUseCases roomUseCases = createRoomUseCases(
+                new SqliteRoomRepository(matchDatabaseFile, sqliteDialect));
 
-        ChessHttpServer chessHttpServer = new ChessHttpServer(port, roomService, accountUseCases);
+        ChessHttpServer chessHttpServer = new ChessHttpServer(port, roomUseCases, accountUseCases);
         Runtime.getRuntime().addShutdownHook(new Thread(chessHttpServer::stop));
         chessHttpServer.start();
         System.out.println("Chess backend listo en http://localhost:" + port
@@ -50,6 +63,17 @@ public final class MatchServiceMain {
                 new LoginPlayerService(
                         identityRepository, identityRepository, passwordHasher, playerSessionCreator),
                 new AuthenticatePlayerService(identityRepository, identityRepository, sessionTokenGenerator));
+    }
+
+    private static RoomUseCases createRoomUseCases(RoomRepository roomRepository) {
+        BotTurnPlayer botTurnPlayer = new BotTurnPlayer(new FixedBotThinkingDelay(BOT_THINKING_TIME));
+        return new RoomUseCases(
+                new CreateRoomService(roomRepository),
+                new JoinRoomService(roomRepository),
+                new PlayMoveService(roomRepository, botTurnPlayer),
+                new FindRoomByCodeService(roomRepository),
+                new FindMatchByIdService(roomRepository),
+                new ListRoomsService(roomRepository));
     }
 
     private static String readSetting(String environmentVariableName, String defaultValue) {

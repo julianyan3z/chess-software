@@ -17,12 +17,12 @@ import java.util.StringJoiner;
 public final class ChessHttpServer {
     private static final String API_PREFIX="/api";
     private final int port;
-    private final RoomUseCases roomService;
+    private final RoomUseCases roomUseCases;
     private final AccountUseCases accountUseCases;
     private Javalin app;
 
-    public ChessHttpServer(int port,RoomUseCases roomService,AccountUseCases accountUseCases) {
-        this.port=port; this.roomService=roomService; this.accountUseCases=accountUseCases;
+    public ChessHttpServer(int port,RoomUseCases roomUseCases,AccountUseCases accountUseCases) {
+        this.port=port; this.roomUseCases=roomUseCases; this.accountUseCases=accountUseCases;
     }
 
     public void start() {
@@ -38,16 +38,15 @@ public final class ChessHttpServer {
             AuthenticatedPlayer player=authenticatedPlayer(ctx);
             respond(ctx,200,"{\"userId\":"+Json.quote(player.userId())+",\"username\":"+Json.quote(player.username())+",\"nickname\":"+Json.quote(player.nickname())+"}");
         });
-        app.get(API_PREFIX+"/rooms",ctx -> { authenticatedPlayer(ctx); respond(ctx,200,jsonRooms(roomService.listRooms())); });
+        app.get(API_PREFIX+"/rooms",ctx -> { authenticatedPlayer(ctx); respond(ctx,200,jsonRooms(roomUseCases.listRooms().listRooms())); });
         app.post(API_PREFIX+"/rooms",ctx -> createRoom(ctx));
-        app.get(API_PREFIX+"/rooms/{code}",ctx -> { authenticatedPlayer(ctx); respond(ctx,200,jsonRoom(roomService.getRoom(ctx.pathParam("code")))); });
+        app.get(API_PREFIX+"/rooms/{code}",ctx -> { authenticatedPlayer(ctx); respond(ctx,200,jsonRoom(roomUseCases.findRoomByCode().findRoomByCode(ctx.pathParam("code")))); });
         app.post(API_PREFIX+"/rooms/{code}/join",ctx -> joinRoom(ctx));
         app.post(API_PREFIX+"/rooms/{code}/moves",ctx -> playMove(ctx));
-        app.get(API_PREFIX+"/matches",ctx -> { authenticatedPlayer(ctx); respond(ctx,200,jsonRooms(roomService.listRooms())); });
+        app.get(API_PREFIX+"/matches",ctx -> { authenticatedPlayer(ctx); respond(ctx,200,jsonRooms(roomUseCases.listRooms().listRooms())); });
         app.get(API_PREFIX+"/matches/{id}",ctx -> {
             authenticatedPlayer(ctx);
-            ChessGame game=roomService.listRooms().stream().filter(candidate->candidate.id().equals(ctx.pathParam("id")))
-                    .findFirst().orElseThrow(()->new NoSuchElementException("No existe la partida."));
+            ChessGame game=roomUseCases.findMatchById().findMatchById(ctx.pathParam("id"));
             respond(ctx,200,jsonRoom(game));
         });
         app.exception(Exception.class,(exception,ctx) -> handleError(ctx,exception));
@@ -70,20 +69,20 @@ public final class ChessHttpServer {
     private void createRoom(Context ctx) throws IOException {
         AuthenticatedPlayer player=authenticatedPlayer(ctx);
         String body=ctx.body();
-        ChessGame game=roomService.createRoom(player.nickname(),Json.integerField(body,"timeControl",10),Json.booleanField(body,"bot"));
+        ChessGame game=roomUseCases.createRoom().createRoom(player.nickname(),Json.integerField(body,"timeControl",10),Json.booleanField(body,"bot"));
         respond(ctx,201,jsonRoom(game));
     }
 
     private void joinRoom(Context ctx) throws IOException {
         AuthenticatedPlayer player=authenticatedPlayer(ctx);
-        ChessGame game=roomService.joinRoom(ctx.pathParam("code"),player.nickname());
+        ChessGame game=roomUseCases.joinRoom().joinRoom(ctx.pathParam("code"),player.nickname());
         respond(ctx,200,jsonRoom(game));
     }
 
     private void playMove(Context ctx) throws IOException {
         AuthenticatedPlayer player=authenticatedPlayer(ctx);
         String body=ctx.body();
-        ChessGame game=roomService.playMove(ctx.pathParam("code"),player.nickname(),Json.field(body,"from"),Json.field(body,"to"));
+        ChessGame game=roomUseCases.playMove().playMove(ctx.pathParam("code"),player.nickname(),Json.field(body,"from"),Json.field(body,"to"));
         respond(ctx,200,jsonRoom(game));
     }
 
