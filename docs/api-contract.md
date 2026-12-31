@@ -110,4 +110,4 @@ Las respuestas de error usan este formato:
 }
 ```
 
-Los códigos usados son `400` para datos o jugadas inválidas y para sesión ausente o inválida, `404` para salas o partidas que no existen, `409` para conflictos o partidas ya terminadas y `500` para errores internos.
+Los códigos usados son `400` para datos o jugadas inválidas, `401` para sesión ausente, caducada o inválida, `404` para salas o partidas que no existen, `409` para conflictos o partidas ya terminadas y `500` para errores internos.

@@ -1,3 +1,4 @@
+import { SessionExpiredError } from '../../ports/session-expired-error.js';
 import { findElement, showMessage } from '../page-elements.js';
 import { RoomListView } from '../room-list-view.js';
 
@@ -78,7 +79,7 @@ export class LobbyScreen {
       if (!this.screenNavigator.isShowing('lobby')) return;
       this.roomListView.render(rooms, this.playerSession.player.nickname);
     } catch (error) {
-      if (isSessionError(error)) this.onSessionExpired();
+      if (error instanceof SessionExpiredError) this.onSessionExpired();
       else showMessage(this.messageElement, error.message);
     }
   }
@@ -88,8 +89,4 @@ export class LobbyScreen {
       button.disabled = areDisabled;
     }
   }
-}
-
-function isSessionError(error) {
-  return error.message.includes('sesión') || error.message.includes('Inicia');
 }

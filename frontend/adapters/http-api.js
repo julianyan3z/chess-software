@@ -1,3 +1,7 @@
+import { SessionExpiredError } from '../ports/session-expired-error.js';
+
+const UNAUTHORIZED_STATUS = 401;
+
 /** Sends the frontend's API requests and adds the current session token. */
 export function createHttpApi(getToken) {
   async function send(path, options = {}) {
@@ -10,7 +14,10 @@ export function createHttpApi(getToken) {
     const response = await fetch(`/api${path}`, { ...options, headers });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(payload.error || `Error HTTP ${response.status}`);
+      const errorMessage = payload.error || `Error HTTP ${response.status}`;
+      throw response.status === UNAUTHORIZED_STATUS
+        ? new SessionExpiredError(errorMessage)
+        : new Error(errorMessage);
     }
     return payload;
   }

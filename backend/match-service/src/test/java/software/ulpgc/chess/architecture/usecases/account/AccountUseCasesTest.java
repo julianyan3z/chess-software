@@ -3,6 +3,7 @@ package software.ulpgc.chess.architecture.usecases.account;
 import org.junit.jupiter.api.Test;
 import software.ulpgc.chess.architecture.model.HashedPassword;
 import software.ulpgc.chess.architecture.model.LoginSession;
+import software.ulpgc.chess.architecture.ports.in.InvalidSessionException;
 import software.ulpgc.chess.architecture.ports.out.PasswordHasher;
 import software.ulpgc.chess.architecture.ports.out.SessionTokenGenerator;
 
@@ -81,9 +82,9 @@ class AccountUseCasesTest {
         playerSessionRepository.saveSession(sessionTokenGenerator.hashSessionToken(expiredToken),
                 loginSession.player().userId(), Instant.now().minusSeconds(1));
 
-        assertThrows(IllegalArgumentException.class, () -> authenticatePlayerService.authenticatePlayer(null));
-        assertThrows(IllegalArgumentException.class, () -> authenticatePlayerService.authenticatePlayer("unknown"));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(InvalidSessionException.class, () -> authenticatePlayerService.authenticatePlayer(null));
+        assertThrows(InvalidSessionException.class, () -> authenticatePlayerService.authenticatePlayer("unknown"));
+        assertThrows(InvalidSessionException.class,
                 () -> authenticatePlayerService.authenticatePlayer(expiredToken));
     }
 

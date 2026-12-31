@@ -3,6 +3,7 @@ import {
   createRoomAwaitingBotReply, hasPositionChanged, isBotAboutToReply, isPlayerTurn
 } from '../../domain/chess-room.js';
 import { PieceSelection } from '../../domain/piece-selection.js';
+import { SessionExpiredError } from '../../ports/session-expired-error.js';
 import { BoardView } from '../board-view.js';
 import { ClockView } from '../clock-view.js';
 import { MoveListView } from '../move-list-view.js';
@@ -15,11 +16,12 @@ const COPIED_LABEL_MILLIS = 1500;
 
 /** Shows the open room and sends the player's moves. */
 export class GameScreen {
-  constructor({ chessService, playerSession, screenNavigator, onExit }) {
+  constructor({ chessService, playerSession, screenNavigator, onExit, onSessionExpired }) {
     this.chessService = chessService;
     this.playerSession = playerSession;
     this.screenNavigator = screenNavigator;
     this.onExit = onExit;
+    this.onSessionExpired = onSessionExpired;
     this.room = null;
     this.isWaitingForBot = false;
     this.pieceSelection = new PieceSelection();
@@ -134,7 +136,8 @@ export class GameScreen {
       const updatedRoom = await this.chessService.getRoom(requestedRoomCode);
       if (this.isRoomOpen(requestedRoomCode) && !this.isWaitingForBot) this.applyServerUpdate(updatedRoom);
     } catch (error) {
-      if (this.isRoomOpen(requestedRoomCode)) this.turnMessageElement.textContent = error.message;
+      if (error instanceof SessionExpiredError) this.onSessionExpired();
+      else if (this.isRoomOpen(requestedRoomCode)) this.turnMessageElement.textContent = error.message;
     }
   }
 

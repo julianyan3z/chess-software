@@ -4,6 +4,7 @@ import software.ulpgc.chess.architecture.model.AuthenticatedPlayer;
 import software.ulpgc.chess.architecture.model.PlayerProfile;
 import software.ulpgc.chess.architecture.model.UserAccount;
 import software.ulpgc.chess.architecture.ports.in.AuthenticatePlayerUseCase;
+import software.ulpgc.chess.architecture.ports.in.InvalidSessionException;
 import software.ulpgc.chess.architecture.ports.out.PlayerProfileRepository;
 import software.ulpgc.chess.architecture.ports.out.PlayerSessionRepository;
 import software.ulpgc.chess.architecture.ports.out.SessionTokenGenerator;
@@ -32,7 +33,7 @@ public final class AuthenticatePlayerService implements AuthenticatePlayerUseCas
     @Override
     public AuthenticatedPlayer authenticatePlayer(String sessionToken) throws IOException {
         if (sessionToken == null || sessionToken.isBlank()) {
-            throw new IllegalArgumentException("Inicia sesión para continuar.");
+            throw new InvalidSessionException("Inicia sesión para continuar.");
         }
         String userId = findUserIdOfSession(sessionToken);
         UserAccount userAccount = userAccountRepository.findByUserId(userId)
@@ -45,11 +46,11 @@ public final class AuthenticatePlayerService implements AuthenticatePlayerUseCas
     private String findUserIdOfSession(String sessionToken) throws IOException {
         String sessionTokenHash = sessionTokenGenerator.hashSessionToken(sessionToken);
         return playerSessionRepository.findUserIdOfActiveSession(sessionTokenHash, Instant.now())
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new InvalidSessionException(
                         "La sesión ha caducado. Vuelve a iniciar sesión."));
     }
 
-    private static IllegalArgumentException createMissingAccountException() {
-        return new IllegalArgumentException("Usuario o contraseña incorrectos.");
+    private static InvalidSessionException createMissingAccountException() {
+        return new InvalidSessionException("La cuenta de esta sesión ya no existe.");
     }
 }

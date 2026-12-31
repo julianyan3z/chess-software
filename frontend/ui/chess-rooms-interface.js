@@ -22,7 +22,8 @@ export class ChessRoomsInterface {
     });
     this.gameScreen = new GameScreen({
       ...sharedDependencies,
-      onExit: () => this.lobbyScreen.show()
+      onExit: () => this.lobbyScreen.show(),
+      onSessionExpired: () => this.logout()
     });
     findElement('logout').addEventListener('click', () => this.logout());
   }
