@@ -1,8 +1,17 @@
 package software.ulpgc.chess.architecture.domain;
 
+import software.ulpgc.chess.architecture.domain.movement.BishopMovementRule;
+import software.ulpgc.chess.architecture.domain.movement.PieceMovement;
+import software.ulpgc.chess.architecture.domain.movement.PieceMovementRule;
+import software.ulpgc.chess.architecture.domain.movement.QueenMovementRule;
+import software.ulpgc.chess.architecture.domain.movement.RookMovementRule;
+
 /** Validates the chess moves supported by the current game. */
 final class ChessRules {
     private final char[] board;
+    private final PieceMovementRule rookRule = new RookMovementRule();
+    private final PieceMovementRule bishopRule = new BishopMovementRule();
+    private final PieceMovementRule queenRule = new QueenMovementRule();
 
     ChessRules(char[] board) {
         this.board = board;
@@ -91,9 +100,9 @@ final class ChessRules {
             case 'P' -> pawnAttacksSquare(piece, fileChange, rankChange);
             case 'N' -> Math.abs(fileChange) * Math.abs(rankChange) == 2;
             case 'K' -> Math.max(Math.abs(fileChange), Math.abs(rankChange)) == 1;
-            case 'R' -> (fileChange == 0 || rankChange == 0) && pathIsClear(from, target);
-            case 'B' -> Math.abs(fileChange) == Math.abs(rankChange) && pathIsClear(from, target);
-            case 'Q' -> queenAttacksSquare(fileChange, rankChange) && pathIsClear(from, target);
+            case 'R' -> rookRule.attacksTarget(board, new PieceMovement(from, target));
+            case 'B' -> bishopRule.attacksTarget(board, new PieceMovement(from, target));
+            case 'Q' -> queenRule.attacksTarget(board, new PieceMovement(from, target));
             default -> false;
         };
     }
@@ -119,17 +128,11 @@ final class ChessRules {
             case 'P' -> canMovePawn(piece, sourceFile, sourceRank, fileChange, rankChange, capturedPiece);
             case 'N' -> Math.abs(fileChange) * Math.abs(rankChange) == 2;
             case 'K' -> Math.max(Math.abs(fileChange), Math.abs(rankChange)) == 1;
-            case 'R' -> (fileChange == 0 || rankChange == 0) && pathIsClear(from, to);
-            case 'B' -> Math.abs(fileChange) == Math.abs(rankChange) && pathIsClear(from, to);
-            case 'Q' -> queenAttacksSquare(fileChange, rankChange) && pathIsClear(from, to);
+            case 'R' -> rookRule.allowsMovement(board, new PieceMovement(from, to));
+            case 'B' -> bishopRule.allowsMovement(board, new PieceMovement(from, to));
+            case 'Q' -> queenRule.allowsMovement(board, new PieceMovement(from, to));
             default -> false;
         };
-    }
-
-    private boolean queenAttacksSquare(int fileChange, int rankChange) {
-        boolean straight = fileChange == 0 || rankChange == 0;
-        boolean diagonal = Math.abs(fileChange) == Math.abs(rankChange);
-        return straight || diagonal;
     }
 
     private boolean canMovePawn(char pawn, int sourceFile, int sourceRank,
@@ -147,25 +150,5 @@ final class ChessRules {
             return board[middleSquare] == 0;
         }
         return Math.abs(fileChange) == 1 && rankChange == forward && capturedPiece != 0;
-    }
-
-    private boolean pathIsClear(int from, int to) {
-        int sourceFile = from % 8;
-        int sourceRank = from / 8;
-        int targetFile = to % 8;
-        int targetRank = to / 8;
-        int fileStep = Integer.signum(targetFile - sourceFile);
-        int rankStep = Integer.signum(targetRank - sourceRank);
-        int file = sourceFile + fileStep;
-        int rank = sourceRank + rankStep;
-
-        while (file != targetFile || rank != targetRank) {
-            if (board[rank * 8 + file] != 0) {
-                return false;
-            }
-            file += fileStep;
-            rank += rankStep;
-        }
-        return true;
     }
 }
