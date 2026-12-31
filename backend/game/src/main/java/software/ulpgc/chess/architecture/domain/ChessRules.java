@@ -1,93 +1,70 @@
 package software.ulpgc.chess.architecture.domain;
 
+import software.ulpgc.chess.architecture.domain.movement.CheckDetector;
 import software.ulpgc.chess.architecture.domain.movement.PieceMovement;
 import software.ulpgc.chess.architecture.domain.movement.PieceMovementRuleSelector;
 
-/** Validates the chess moves supported by the current game. */
+/** Decides which moves are legal, combining the piece rules with the safety of the king. */
 final class ChessRules {
+    private static final char EMPTY_SQUARE = 0;
     private final char[] board;
     private final PieceMovementRuleSelector movementRuleSelector = new PieceMovementRuleSelector();
+    private final CheckDetector checkDetector;
 
     ChessRules(char[] board) {
         this.board = board;
+        this.checkDetector = new CheckDetector(board, movementRuleSelector);
     }
 
-    boolean allowsMove(char piece, int from, int to, char capturedPiece, boolean whiteSide) {
-        PieceMovement movement = new PieceMovement(from, to);
-        boolean respectsMovementRule = !movement.staysInPlace()
-                && movementRuleSelector.selectRuleFor(piece).allowsMovement(board, movement);
-        if (!respectsMovementRule || Character.toUpperCase(capturedPiece) == 'K') {
-            return false;
-        }
-
-        char originalTarget = board[to];
-        board[to] = piece;
-        board[from] = 0;
-        boolean kingIsSafe = !isKingInCheck(whiteSide);
-        board[from] = piece;
-        board[to] = originalTarget;
-        return kingIsSafe;
+    boolean allowsMove(char movingPiece, int sourceIndex, int targetIndex, char targetPiece, boolean isWhiteSide) {
+        PieceMovement movement = new PieceMovement(sourceIndex, targetIndex);
+        return !movement.staysInPlace()
+                && !isKing(targetPiece)
+                && movementRuleSelector.selectRuleFor(movingPiece).allowsMovement(board, movement)
+                && keepsOwnKingSafe(movement, isWhiteSide);
     }
 
-    boolean hasLegalMove(boolean whiteSide) {
-        for (int from = 0; from < board.length; from++) {
-            char piece = board[from];
-            if (piece == 0 || Character.isUpperCase(piece) != whiteSide) {
-                continue;
-            }
-            if (pieceHasLegalMove(piece, from, whiteSide)) {
+    boolean hasLegalMove(boolean isWhiteSide) {
+        for (int sourceIndex = 0; sourceIndex < board.length; sourceIndex++) {
+            if (hasPieceOfSideAt(sourceIndex, isWhiteSide) && pieceHasLegalMove(sourceIndex, isWhiteSide)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean pieceHasLegalMove(char piece, int from, boolean whiteSide) {
-        for (int to = 0; to < board.length; to++) {
-            char target = board[to];
-            if (isFriendlyPieceOrKing(target, whiteSide)) {
-                continue;
-            }
-            if (allowsMove(piece, from, to, target, whiteSide)) {
+    boolean isKingInCheck(boolean isWhiteKing) {
+        return checkDetector.isKingInCheck(isWhiteKing);
+    }
+
+    private boolean pieceHasLegalMove(int sourceIndex, boolean isWhiteSide) {
+        for (int targetIndex = 0; targetIndex < board.length; targetIndex++) {
+            if (!hasPieceOfSideAt(targetIndex, isWhiteSide)
+                    && allowsMove(board[sourceIndex], sourceIndex, targetIndex, board[targetIndex], isWhiteSide)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean isFriendlyPieceOrKing(char target, boolean whiteSide) {
-        return target != 0 && (Character.isUpperCase(target) == whiteSide
-                || Character.toUpperCase(target) == 'K');
+    /** Tries the move on the board, checks the king and restores the original position. */
+    private boolean keepsOwnKingSafe(PieceMovement movement, boolean isWhiteSide) {
+        char movingPiece = board[movement.sourceIndex()];
+        char targetPiece = board[movement.targetIndex()];
+        board[movement.targetIndex()] = movingPiece;
+        board[movement.sourceIndex()] = EMPTY_SQUARE;
+        boolean isOwnKingSafe = !checkDetector.isKingInCheck(isWhiteSide);
+        board[movement.sourceIndex()] = movingPiece;
+        board[movement.targetIndex()] = targetPiece;
+        return isOwnKingSafe;
     }
 
-    boolean isKingInCheck(boolean whiteKing) {
-        char king = whiteKing ? 'K' : 'k';
-        int kingIndex = findPiece(king);
-        if (kingIndex < 0) {
-            return false;
-        }
-
-        for (int index = 0; index < board.length; index++) {
-            char piece = board[index];
-            if (isOpponentPieceAttackingKing(piece, index, whiteKing, kingIndex)) {
-                return true;
-            }
-        }
-        return false;
+    private boolean hasPieceOfSideAt(int boardIndex, boolean isWhiteSide) {
+        char piece = board[boardIndex];
+        return piece != EMPTY_SQUARE && Character.isUpperCase(piece) == isWhiteSide;
     }
 
-    private boolean isOpponentPieceAttackingKing(char piece, int from, boolean whiteKing, int kingIndex) {
-        return piece != 0 && Character.isUpperCase(piece) != whiteKing
-                && movementRuleSelector.selectRuleFor(piece)
-                .attacksTarget(board, new PieceMovement(from, kingIndex));
-    }
-
-    private int findPiece(char pieceToFind) {
-        for (int index = 0; index < board.length; index++) {
-            if (board[index] == pieceToFind) {
-                return index;
-            }
-        }
-        return -1;
+    private static boolean isKing(char piece) {
+        return Character.toUpperCase(piece) == 'K';
     }
 }
