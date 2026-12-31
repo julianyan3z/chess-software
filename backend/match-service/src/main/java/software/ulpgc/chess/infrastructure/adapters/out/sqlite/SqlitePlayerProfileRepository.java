@@ -52,9 +52,6 @@ public final class SqlitePlayerProfileRepository implements PlayerProfileReposit
     private PlayerProfile readProfile(ResultSet profileRow) throws SQLException {
         return new PlayerProfile(
                 profileRow.getString("user_id"),
-                profileRow.getString("nickname"),
-                profileRow.getInt("wins"),
-                profileRow.getInt("losses"),
-                profileRow.getInt("draws"));
+                profileRow.getString("nickname"));
     }
 }

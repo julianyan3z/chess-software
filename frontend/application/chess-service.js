@@ -16,6 +16,10 @@ export class ChessService {
     return this.port.getCurrentPlayer();
   }
 
+  getPlayerStatistics() {
+    return this.port.getPlayerStatistics();
+  }
+
   createRoom(timeControl, bot) {
     return this.port.createRoom(timeControl, bot);
   }

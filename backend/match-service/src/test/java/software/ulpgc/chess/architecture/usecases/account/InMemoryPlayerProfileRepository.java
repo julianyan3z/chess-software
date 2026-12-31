@@ -13,7 +13,7 @@ final class InMemoryPlayerProfileRepository implements PlayerProfileRepository {
 
     @Override
     public void createProfile(String userId, String nickname) {
-        profilesByUserId.put(userId, new PlayerProfile(userId, nickname, 0, 0, 0));
+        profilesByUserId.put(userId, new PlayerProfile(userId, nickname));
     }
 
     @Override

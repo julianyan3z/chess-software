@@ -5,6 +5,7 @@ import software.ulpgc.chess.architecture.ports.out.RoomRepository;
 import software.ulpgc.chess.architecture.usecases.room.BotTurnPlayer;
 import software.ulpgc.chess.architecture.usecases.room.CreateRoomService;
 import software.ulpgc.chess.architecture.usecases.room.FindMatchByIdService;
+import software.ulpgc.chess.architecture.usecases.room.FindPlayerStatisticsService;
 import software.ulpgc.chess.architecture.usecases.room.FindRoomByCodeService;
 import software.ulpgc.chess.architecture.usecases.room.JoinRoomService;
 import software.ulpgc.chess.architecture.usecases.room.ListRoomsService;
@@ -31,6 +32,7 @@ final class RoomUseCasesFactory {
                 new PlayMoveService(roomRepository, botTurnPlayer),
                 new FindRoomByCodeService(roomRepository),
                 new FindMatchByIdService(roomRepository),
-                new ListRoomsService(roomRepository));
+                new ListRoomsService(roomRepository),
+                new FindPlayerStatisticsService(roomRepository));
     }
 }

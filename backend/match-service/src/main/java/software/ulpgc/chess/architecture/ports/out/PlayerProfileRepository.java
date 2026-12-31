@@ -5,7 +5,7 @@ import software.ulpgc.chess.architecture.model.PlayerProfile;
 import java.io.IOException;
 import java.util.Optional;
 
-/** Stores player names and match statistics separately from passwords. */
+/** Stores player names separately from passwords. */
 public interface PlayerProfileRepository {
     void createProfile(String userId, String nickname) throws IOException;
 

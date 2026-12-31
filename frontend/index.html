@@ -45,7 +45,9 @@
     </section>
 
     <section id="lobby-screen" class="page-shell" hidden>
-      <div class="page-heading"><div><div class="eyebrow">SALA DE JUEGO</div><h1>Hola, <span id="welcome-name"></span></h1><p>Elige cómo quieres jugar hoy.</p></div></div>
+      <div class="page-heading"><div><div class="eyebrow">SALA DE JUEGO</div><h1>Hola, <span id="welcome-name"></span></h1><p>Elige cómo quieres jugar hoy.</p></div>
+        <dl class="player-statistics" aria-label="Tus resultados"><div><dt>Ganadas</dt><dd id="won-games">0</dd></div><div><dt>Perdidas</dt><dd id="lost-games">0</dd></div><div><dt>Tablas</dt><dd id="drawn-games">0</dd></div></dl>
+      </div>
       <div class="lobby-grid">
         <article class="panel create-panel"><div class="panel-icon">♟</div><h2>Jugar una partida</h2><p>Elige el tiempo y empieza una sala nueva.</p>
           <label for="time-control">Tiempo por jugador</label><select id="time-control"><option value="3">3 minutos · Blitz</option><option value="5" selected>5 minutos · Blitz</option><option value="10">10 minutos · Rápida</option><option value="30">30 minutos · Clásica</option></select>

@@ -7,6 +7,7 @@ import software.ulpgc.chess.infrastructure.adapters.in.http.RequestPlayerAuthent
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.AccountController;
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.HealthController;
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.MatchController;
+import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.PlayerStatisticsController;
 import software.ulpgc.chess.infrastructure.adapters.in.http.controllers.RoomController;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ public final class ChessHttpServerFactory {
         return new ChessHttpServer(configuration.port(), List.of(
                 new HealthController(configuration.backendInstanceName()),
                 new AccountController(accountUseCases, requestPlayerAuthenticator),
+                new PlayerStatisticsController(roomUseCases.findPlayerStatistics(), requestPlayerAuthenticator),
                 new RoomController(roomUseCases, requestPlayerAuthenticator),
                 new MatchController(roomUseCases, requestPlayerAuthenticator)));
     }

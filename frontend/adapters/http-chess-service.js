@@ -20,6 +20,10 @@ export class HttpChessService extends ChessServicePort {
     return this.api.get('/me');
   }
 
+  getPlayerStatistics() {
+    return this.api.get('/me/statistics');
+  }
+
   createRoom(timeControl, bot) {
     return this.api.post('/rooms', { timeControl, bot });
   }

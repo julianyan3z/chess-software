@@ -1,5 +1,6 @@
 import { SessionExpiredError } from '../../ports/session-expired-error.js';
 import { findElement, showMessage } from '../page-elements.js';
+import { PlayerStatisticsView } from '../player-statistics-view.js';
 import { RoomListView } from '../room-list-view.js';
 
 const ROOM_LIST_REFRESH_MILLIS = 7000;
@@ -19,6 +20,8 @@ export class LobbyScreen {
     this.createBotGameButton = findElement('create-bot');
     this.joinRoomButton = findElement('join-room');
     this.roomListView = new RoomListView(findElement('rooms-list'), roomCode => this.joinListedRoom(roomCode));
+    this.playerStatisticsView = new PlayerStatisticsView(
+      findElement('won-games'), findElement('lost-games'), findElement('drawn-games'));
     this.listenToPlayer();
   }
 
@@ -38,6 +41,7 @@ export class LobbyScreen {
     findElement('welcome-name').textContent = this.playerSession.player.nickname;
     this.screenNavigator.show('lobby');
     this.refreshRooms();
+    this.refreshStatistics();
   }
 
   createRoom(isBotGame) {
@@ -79,9 +83,21 @@ export class LobbyScreen {
       if (!this.screenNavigator.isShowing('lobby')) return;
       this.roomListView.render(rooms, this.playerSession.player.nickname);
     } catch (error) {
-      if (error instanceof SessionExpiredError) this.onSessionExpired();
-      else showMessage(this.messageElement, error.message);
+      this.handleRefreshError(error);
     }
+  }
+
+  async refreshStatistics() {
+    try {
+      this.playerStatisticsView.render(await this.chessService.getPlayerStatistics());
+    } catch (error) {
+      this.handleRefreshError(error);
+    }
+  }
+
+  handleRefreshError(error) {
+    if (error instanceof SessionExpiredError) this.onSessionExpired();
+    else showMessage(this.messageElement, error.message);
   }
 
   setButtonsDisabled(areDisabled) {

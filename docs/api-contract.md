@@ -32,6 +32,18 @@ Registro devuelve `201 Created`; inicio de sesión devuelve `200 OK`. Ambos devu
 
 Requiere autenticación. Devuelve `userId`, `username` y `nickname` del usuario actual.
 
+### `GET /api/me/statistics`
+
+Requiere autenticación. Devuelve los resultados del usuario actual en sus partidas terminadas, incluidas las jugadas contra el bot:
+
+```json
+{
+  "wonGames": 2,
+  "lostGames": 1,
+  "drawnGames": 0
+}
+```
+
 ## Salas y partidas
 
 ### `GET /api/health`
