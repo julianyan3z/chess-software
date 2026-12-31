@@ -18,11 +18,11 @@ public final class ChessHttpServer {
     private static final String API_PREFIX="/api";
     private final int port;
     private final RoomUseCases roomService;
-    private final AccountUseCases accountService;
+    private final AccountUseCases accountUseCases;
     private Javalin app;
 
-    public ChessHttpServer(int port,RoomUseCases roomService,AccountUseCases accountService) {
-        this.port=port; this.roomService=roomService; this.accountService=accountService;
+    public ChessHttpServer(int port,RoomUseCases roomService,AccountUseCases accountUseCases) {
+        this.port=port; this.roomService=roomService; this.accountUseCases=accountUseCases;
     }
 
     public void start() {
@@ -59,11 +59,12 @@ public final class ChessHttpServer {
     private void accountRequest(Context ctx,boolean register) throws IOException {
         String username=Json.field(ctx.body(),"username");
         String password=Json.field(ctx.body(),"password");
-        LoginSession session=register?accountService.register(username,password):accountService.login(username,password);
+        LoginSession session=register?accountUseCases.registerPlayer().registerPlayer(username,password)
+                :accountUseCases.loginPlayer().loginPlayer(username,password);
         String player="{\"userId\":"+Json.quote(session.player().userId())
                 +",\"username\":"+Json.quote(session.player().username())
                 +",\"nickname\":"+Json.quote(session.player().nickname())+"}";
-        respond(ctx,register?201:200,"{\"token\":"+Json.quote(session.token())+",\"player\":"+player+"}");
+        respond(ctx,register?201:200,"{\"token\":"+Json.quote(session.sessionToken())+",\"player\":"+player+"}");
     }
 
     private void createRoom(Context ctx) throws IOException {
@@ -89,7 +90,7 @@ public final class ChessHttpServer {
     private AuthenticatedPlayer authenticatedPlayer(Context ctx) throws IOException {
         String header=ctx.header("Authorization");
         String token=header!=null && header.startsWith("Bearer ")?header.substring(7):null;
-        return accountService.authenticate(token);
+        return accountUseCases.authenticatePlayer().authenticatePlayer(token);
     }
 
     private static void handleError(Context ctx,Exception exception) {
