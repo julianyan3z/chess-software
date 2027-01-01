@@ -117,7 +117,7 @@ Desde la raíz, ejecuta `mvn test` para comprobar con JUnit las reglas, el resul
 
 Desde `frontend/`, ejecuta `npm test`. Estas pruebas comprueban las reglas, la selección de piezas, el reloj, los textos de estado, la sesión y las acciones de `ChessService` sin iniciar el backend.
 
-La última ejecución terminó correctamente: 27 pruebas aprobadas y 0 fallidas.
+La última ejecución terminó correctamente: 30 pruebas aprobadas y 0 fallidas.
 
 Para la comprobación manual, levanta Docker con el comando de arriba y sigue este flujo:
 
@@ -167,6 +167,7 @@ Kong enruta `/api` y la web; limita el API a 120 solicitudes por minuto. NGINX d
 - Modo contra un bot sencillo: espera brevemente antes de mover y, si puede, elige una jugada legal sin captura para que la partida sea más tranquila.
 - Detección de jaque, jaque mate y tablas por ahogado. Se impiden las jugadas que dejan al propio rey en jaque.
 - Promoción del peón: al llegar a la última fila, el jugador elige dama, torre, alfil o caballo. El bot siempre elige dama.
+- Cada jugador ve sus piezas abajo: el tablero se gira para quien juega con negras. Quien solo mira la partida lo ve desde el lado de las blancas.
 - Partidas ganadas, perdidas y en tablas de cada jugador, incluidas las jugadas contra el bot.
 
 Las reglas todavía no cubren todas las situaciones oficiales: faltan el enroque y la captura al paso. El bot tiene una única estrategia sencilla y no ofrece niveles configurables.
