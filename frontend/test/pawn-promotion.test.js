@@ -33,6 +33,6 @@ test('shows the chosen piece while the bot prepares its reply', () => {
 
 test('describes normal moves and promotions', () => {
   assert.equal(describeMove('e2e4'), 'e2 → e4');
-  assert.equal(describeMove('e7e8q'), 'e7 → e8 = ♕');
+  assert.equal(describeMove('e7e8q'), 'e7 → e8 = ♛');
   assert.equal(describeMove(undefined), '');
 });
