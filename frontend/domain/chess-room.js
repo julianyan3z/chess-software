@@ -4,6 +4,10 @@ export function isRoomPlayer(room, playerNickname) {
   return isSameNickname(room.white, playerNickname) || isSameNickname(room.black, playerNickname);
 }
 
+export function isPlayingAsBlack(room, playerNickname) {
+  return isSameNickname(room.black, playerNickname);
+}
+
 export function isPlayerTurn(room, playerNickname) {
   return room.status === 'ACTIVE' && isSameNickname(room.currentPlayer, playerNickname);
 }

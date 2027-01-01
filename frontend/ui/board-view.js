@@ -1,3 +1,4 @@
+import { listSquareIndexesInViewingOrder } from '../domain/board-orientation.js';
 import { columnOf, rowOf, toSquareName } from '../domain/board-square.js';
 import { createElement } from './page-elements.js';
 import { findPieceSymbol } from './piece-symbols.js';
@@ -7,11 +8,17 @@ export class BoardView {
   constructor(boardElement, onSquareClicked) {
     this.boardElement = boardElement;
     this.onSquareClicked = onSquareClicked;
+    this.isSeenFromBlackSide = false;
+  }
+
+  showFromBlackSide(isSeenFromBlackSide) {
+    this.isSeenFromBlackSide = isSeenFromBlackSide;
   }
 
   render(board, pieceSelection) {
-    this.boardElement.replaceChildren(...board.map(
-      (piece, squareIndex) => this.createSquare(piece, squareIndex, pieceSelection)));
+    const squareIndexes = listSquareIndexesInViewingOrder(this.isSeenFromBlackSide);
+    this.boardElement.replaceChildren(...squareIndexes.map(
+      squareIndex => this.createSquare(board[squareIndex], squareIndex, pieceSelection)));
   }
 
   createSquare(piece, squareIndex, pieceSelection) {

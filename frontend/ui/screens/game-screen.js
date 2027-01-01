@@ -1,6 +1,6 @@
 import { ChessClock } from '../../domain/chess-clock.js';
 import {
-  createRoomAwaitingBotReply, hasPositionChanged, isBotAboutToReply, isPlayerTurn
+  createRoomAwaitingBotReply, hasPositionChanged, isBotAboutToReply, isPlayerTurn, isPlayingAsBlack
 } from '../../domain/chess-room.js';
 import { isPromotionMove } from '../../domain/pawn-promotion.js';
 import { PieceSelection } from '../../domain/piece-selection.js';
@@ -37,6 +37,7 @@ export class GameScreen {
     this.statusElement = findElement('game-status');
     this.turnMessageElement = findElement('turn-message');
     this.copyCodeButton = findElement('copy-code');
+    this.boardColumnElement = findElement('board-column');
     this.boardView = new BoardView(findElement('board'), squareIndex => this.chooseSquare(squareIndex));
     this.clockView = new ClockView(findElement('white-clock'), findElement('black-clock'));
     this.promotionDialog = new PromotionDialog(
@@ -74,12 +75,20 @@ export class GameScreen {
     this.room = room;
     this.pieceSelection.refresh(room, playerNickname);
     this.chessClock.synchronize(room);
+    this.turnBoardTowards(playerNickname);
     findElement('game-code').textContent = room.code;
     findElement('white-name').textContent = room.white;
     findElement('black-name').textContent = room.black || 'Esperando rival';
     this.statusElement.textContent = describeRoomStatus(room);
     this.showTurnMessage(describeTurn(room, playerNickname), room.check);
     this.renderPosition();
+  }
+
+  /** Each player sees their own pieces at the bottom; spectators see the white ones. */
+  turnBoardTowards(playerNickname) {
+    const isSeenFromBlackSide = isPlayingAsBlack(this.room, playerNickname);
+    this.boardView.showFromBlackSide(isSeenFromBlackSide);
+    this.boardColumnElement.classList.toggle('seen-from-black', isSeenFromBlackSide);
   }
 
   renderPosition() {

@@ -18,3 +18,7 @@
 .player-statistics dt{font-size:11px;color:#849195}
 .player-statistics dd{margin:0;font-size:20px;font-weight:700}
 @media(max-width:850px){.page-heading{flex-wrap:wrap;gap:18px}}
+.board-column.seen-from-black{display:flex;flex-direction:column}
+.seen-from-black .white-player-strip{order:-1}
+.seen-from-black .black-player-strip{order:1}
+.seen-from-black .turn-message{order:2}
